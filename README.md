@@ -16,6 +16,8 @@ ELLIOTT enforces strict separation of concerns across four isolated layers:
 
 ```text
 elliott/
+├── LICENSE                        # MIT Open-Source License
+├── .gitignore                     # Git ignore rules for build/cache artifacts
 ├── pyproject.toml                 # Package metadata & CLI entry point
 ├── README.md                      # Complete engineering manual
 ├── elliott/
@@ -163,3 +165,8 @@ jobs:
 ## 11. Privacy & Local-Only Data Policy
 - **Zero Telemetry & Zero Network Calls:** ELLIOTT performs 100% of its AST parsing, secret scanning, fuzzing, and mutation testing locally on your machine. It transmits no source code, file paths, metrics, or detected secrets to any external server.
 - **Temporary Sandbox Cleanup:** During `elliott mutate`, source files are copied into an OS-managed `TemporaryDirectory` that is deleted automatically immediately after the run finishes.
+
+---
+
+## 12. License
+This project is licensed under the **MIT License** — see the [`LICENSE`](LICENSE) file for full legal terms and liability disclaimer.
