@@ -4,27 +4,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
-
-@dataclass(frozen=True)
-class MutantResult:
-    file: str
-    line: int
-    mutation_desc: str
-    killed: bool
-
-
-@dataclass(frozen=True)
-class MutationReport:
-    total_mutants: int
-    killed: int
-    survived: int
-    score_pct: float
-    passed: bool
-    survived_details: list[MutantResult]
-
+from elliott.domain.models import MutantResult, MutationReport
 
 CMP_SWAPS: dict[type[ast.cmpop], tuple[ast.cmpop, str]] = {
     ast.Eq: (ast.NotEq(), "== -> !="), ast.NotEq: (ast.Eq(), "!= -> =="),

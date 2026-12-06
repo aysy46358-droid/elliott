@@ -2,10 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from elliott.cli import main as elliott_main
-from elliott.mutator import generate_mutated_variants, run_mutation_suite
-from elliott.profiler import inspect_python_file, profile_callable
-from elliott.tracks import (
+from elliott.dynamic.mutator import generate_mutated_variants, run_mutation_suite
+from elliott.dynamic.profiler import inspect_python_file, profile_callable
+from elliott.interfaces.cli import main as elliott_main
+from elliott.static.tracks import (
     run_all_tracks,
     run_track_1_data_model,
     run_track_2_stdlib_purity,

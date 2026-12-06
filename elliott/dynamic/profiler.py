@@ -3,9 +3,10 @@ import time
 import traceback
 import tracemalloc
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from elliott.domain.models import ExecutionReport
 
 TRACKED_ERRORS = (
     TypeError, ValueError, KeyError, IndexError, ZeroDivisionError,
@@ -23,20 +24,6 @@ REMEDIATION_GUIDE: dict[str, str] = {
     "OSError": "Verify file/directory existence, permissions, and valid path encoding before I/O operations.",
     "RecursionError": "Ensure a reachable base case exists or rewrite the recursion iteratively with an explicit stack.",
 }
-
-
-@dataclass(frozen=True)
-class ExecutionReport:
-    ok: bool
-    duration_ms: float
-    peak_memory_kb: float
-    input_types: dict[str, str]
-    output_type: str
-    raw_traceback: str
-    error_type: str
-    error_line: int | None
-    error_source_line: str
-    remediation: str
 
 
 def inspect_value_type(value: Any) -> str:

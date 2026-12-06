@@ -1,10 +1,146 @@
 # ELLIOTT — Autonomous Code Control, Cross-File Taint, Dynamic Fuzzing & 8-Class Mutation Engine
 
-Standalone pure-Python 3.11+ verification & repository control CLI (`elliott`) with zero third-party runtime dependencies.
+**ELLIOTT** (`elliott`) is a standalone, pure-Python 3.11+ static analysis, runtime fuzzing, and AST mutation verification engine with **zero third-party runtime dependencies**. It works 100% offline across Android (Termux), Linux, macOS, Windows, and CI/CD pipelines.
 
-## CLI Commands
-- `elliott audit <path> [--reveal] [--json]`: Runs all 4 tracks with scaled time budgets (`PASS` / `SLOW` / `FAIL`), cross-file taint tracking, dead-code detection, layer/GodClass checks, and remediation steps.
-- `elliott fuzz <file_or_dir>`: Runs side-effect-guarded dynamic runtime fuzzing (sync & `async def`) with boundary/adversarial payloads and outputs raw Python `Traceback` + fixes.
-- `elliott mutate <file_or_dir> [--limit N]`: Auto-discovers `pytest`/`unittest` across any test layout and runs 8-class sandbox AST mutation testing.
-- `elliott inspect <file.py>` / `elliott profile <file.py> <func> [json_args...]`: Profiles latency (`ms`), peak memory (`KB`), exact types, and raw `Traceback` + fixes.
-- `elliott tree <path>` / `elliott lines <file.py>` / `elliott imports <path>` / `elliott secrets <path>`: Repository tree, line reader, import graph, and Shannon-entropy secret isolator.
+---
+
+## 1. Why ELLIOTT? (Core Philosophy)
+- **Deterministic & Zero-Guesswork:** Every check relies on Python's native `ast` parser, graph theory (Tarjan SCC), McCabe Cyclomatic Complexity, and Shannon Entropy—never LLM heuristics.
+- **Anti-Reward-Hacking (Blind Mode):** By default (`blind_mode=True`), `elliott audit` masks exact line numbers so autonomous coding agents cannot game fixes without understanding root causes. Humans or CI pass `--reveal` to inspect exact lines and remediation steps.
+- **Zero-Dependency Portability:** Runs anywhere Python 3.11+ exists without `pip install` or internet access.
+
+---
+
+## 2. Layered Architecture & Project Tree
+ELLIOTT enforces strict separation of concerns across four isolated layers:
+
+```text
+elliott/
+├── pyproject.toml                 # Package metadata & CLI entry point
+├── README.md                      # Complete engineering manual
+├── elliott/
+│   ├── __init__.py
+│   ├── cli.py                     # Backward-compatible CLI entrypoint wrapper
+│   ├── domain/
+│   │   ├── __init__.py
+│   │   └── models.py              # Immutable frozen dataclasses (TrackVerdict, ExecutionReport, MutationReport)
+│   ├── static/
+│   │   ├── __init__.py
+│   │   ├── explorer.py            # Directory tree, numbered line reader, import map & Shannon-entropy secret scanner
+│   │   ├── taint.py               # Cross-file inter-procedural taint tracker & unreachable dead-code detector
+│   │   └── tracks.py              # 4-track verification engine, scaled budgets (PASS/SLOW/FAIL), Tarjan SCC & layer rules
+│   ├── dynamic/
+│   │   ├── __init__.py
+│   │   ├── profiler.py            # Latency (ms), peak memory (KB), exact I/O types & raw Python Traceback + remediation
+│   │   ├── fuzzer.py              # Side-effect-guarded dynamic runtime fuzzer (sync & async def)
+│   │   └── mutator.py             # 8-class sandbox AST mutation engine with automatic pytest/unittest discovery
+│   └── interfaces/
+│       ├── __init__.py
+│       └── cli.py                 # CLI router & human/JSON formatters
+└── tests/
+    └── test_elliott_suite.py      # End-to-end verification suite (>= 85% coverage)
+```
+
+---
+
+## 3. Installation & Offline Usage
+```bash
+# Editable install (offline)
+pip install --no-build-isolation --no-deps -e /path/to/elliott
+
+# Direct execution without installation
+PYTHONPATH=/path/to/elliott python3 -m elliott.cli audit /path/to/project --reveal
+```
+
+---
+
+## 4. CLI Commands Guide (Why, When & How)
+
+| Command | Why & When to Use | Example |
+| :--- | :--- | :--- |
+| `elliott audit <path> [--reveal] [--json]` | Run all 4 static/architectural/security tracks before committing or merging. Use `--reveal` to see line numbers and fixes; use `--json` for CI pipelines. | `elliott audit . --reveal` |
+| `elliott fuzz <file_or_dir>` | Inject boundary & adversarial inputs (`0`, `-1`, `""`, SQLi payloads, `None`, `[]`) into pure sync and `async def` functions to catch hidden runtime crashes. | `elliott fuzz services/calc.py` |
+| `elliott mutate <file_or_dir> [--limit N]` | Verify that your test suite actually catches bugs. Mutates operators, logic, boundaries, returns, and statements in an isolated temp copy. | `elliott mutate services/ --limit 5` |
+| `elliott inspect <file.py>` | Fast AST syntax check returning exact `SyntaxError` traceback and fix guidance. | `elliott inspect bot.py` |
+| `elliott profile <file.py> <func> [json_args...]` | Measure wall-clock latency (`ms`), peak RAM (`KB`), exact argument/return types, and raw `Traceback` on failure. | `elliott profile calc.py add '[2, 3]'` |
+| `elliott tree <path>` | Visualize the full repository structure with file sizes. | `elliott tree .` |
+| `elliott lines <file.py>` | Print source code with exact line numbers for code review. | `elliott lines handlers/start.py` |
+| `elliott imports <path>` | Export a JSON dependency graph showing which modules import which. | `elliott imports .` |
+| `elliott secrets <path>` | Scan for exposed high-entropy tokens (`H > 4.5`), API keys, and `.env`/`.db`/`.pem` files not protected by `.gitignore`. | `elliott secrets .` |
+
+---
+
+## 5. Verdict Statuses & Exit Codes
+
+| Status | Exit Code | Meaning |
+| :--- | :---: | :--- |
+| **`PASS`** | `0` | All tracks passed with zero violations within the scaled time budget (`1000ms + 30ms * file_count`). |
+| **`SLOW`** | `0` | Code is valid with **zero defects**, but execution exceeded the scaled time budget due to large repository size or CPU speed. |
+| **`FAIL`** | `1` | One or more real architectural, security, complexity, mutation, or runtime crash violations were detected. |
+| **Usage / Input Error** | `2` | Invalid CLI arguments, missing target path, or non-callable target function. |
+
+---
+
+## 6. Verification Tracks & Error Catalog
+1. **Track 1 — Python Data Model & Type Contracts:**
+   - Rejects mutable default arguments (`def f(x=[])` or `x={}`) -> *Fix: default to `None` and initialize inside the function.*
+   - Rejects classes defining `__eq__` without `__hash__` -> *Fix: define `__hash__` or use `@dataclass(frozen=True)`.*
+2. **Track 2 — Security, Cross-File Taint & Dead Code:**
+   - Traces dynamic strings (`f-strings`, `+`, `%`, `.format()`) across multiple files/functions into dangerous sinks (`execute()`, `executemany()`, `executescript()`, `subprocess.run()`, `os.system()`, `os.popen()`).
+   - Flags unreachable statements written after `return` or `raise`.
+   - Blocks unsafe stdlib modules/calls (`pickle`, `marshal`, `shelve`, `eval`, `exec`, `shell=True`) and silent exception swallowing (`except: pass`).
+   - Isolates exposed high-entropy secrets (`H > 4.5`) and `.env`/`.db`/`.sqlite`/`.pem`/`.jks` files not ignored in `.gitignore`.
+3. **Track 3 — Algorithmic Complexity & Scaled Time Budget:**
+   - Flags functions exceeding McCabe Cyclomatic Complexity `CC > 14` -> *Fix: split into focused single-responsibility helpers.*
+4. **Track 4 — Classic Patterns, Layer Isolation & Zero-Mock:**
+   - Enforces the Repository Pattern: UI/handler layers (`handlers/`, `views/`, `keyboards/`, `webapp/`) cannot import `sqlite3` or `repositories` directly without going through `services/`.
+   - Flags God Classes (`> 12` public methods).
+   - Detects circular import cycles via Tarjan's Strongly Connected Components algorithm (`O(V+E)`).
+   - Blocks mock libraries (`unittest.mock`, `mock`, `pytest_mock`).
+
+---
+
+## 7. Strengths vs. Limitations (Honest Trade-Offs)
+
+### Strengths
+- **Zero Third-Party Dependencies:** Runs purely on Python 3.11+ standard library; immune to dependency rot.
+- **Cross-File Taint & 8-Class Mutation:** Catches multi-file injection flows and weak test suites (`assert True` or `0 mutants` fail automatically).
+- **Safe Sandbox Isolation:** Mutation testing runs on an isolated temporary copy and never modifies your working tree.
+
+### Limitations & Scope Boundaries
+- **Python Source Only (`.py`):** AST, taint, fuzzing, and mutation engines analyze Python files only (though `tree` and `secrets` inspect all project files).
+- **Intra-Process Taint Scope:** Cross-file taint tracks string propagation across up to 4 call hops; it does not trace across external network boundaries or databases.
+- **Top-Level Module Import During Fuzzing/Profiling:** `elliott fuzz` and `elliott profile` import the target Python module to execute functions; modules with heavy top-level side effects on import should be guarded with `if __name__ == "__main__":`.
+
+---
+
+## 8. Warnings & Operational Caveats
+- **Warning 1 — Mutation Time Cost on Large Repositories:** Running `elliott mutate .` without `--limit` mutates every Python file and runs your test suite once per mutant (`N_files * up to 10 mutants`). On large repositories, target specific modules (`elliott mutate path/to/file.py`) or pass `--limit 10`.
+- **Warning 2 — Fuzzing Side-Effect Guard:** `elliott fuzz` automatically skips functions calling `remove`, `unlink`, `rmtree`, `system`, `popen`, `run`, `connect`, or `urlopen`, **but** custom wrapper functions writing to disk should not be fuzzed on production directories.
+- **Warning 3 — Blind Mode Default:** Running `elliott audit .` without `--reveal` hides line numbers intentionally. Always pass `--reveal` during human debugging.
+
+---
+
+## 9. Generic Git Hook & CI/CD Integration
+Any repository can enforce ELLIOTT automatically before commits or inside GitHub Actions:
+
+```bash
+# .git/hooks/pre-commit
+#!/usr/bin/env sh
+elliott audit . || exit 1
+```
+
+```yaml
+# .github/workflows/elliott.yml
+name: ELLIOTT Verification
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: PYTHONPATH=/path/to/elliott python -m elliott.cli audit . --reveal --json
+```

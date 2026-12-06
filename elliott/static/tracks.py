@@ -1,30 +1,15 @@
 import ast
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
-from elliott.explorer import scan_secrets_and_entropy
-from elliott.taint import scan_project_taint_and_dead_code
+from elliott.domain.models import TrackVerdict
+from elliott.static.explorer import scan_secrets_and_entropy
+from elliott.static.taint import scan_project_taint_and_dead_code
 
 FORBIDDEN_MOCKS = frozenset({"unittest.mock", "mock", "pytest_mock"})
 UNSAFE_STDLIB = frozenset({"pickle", "cPickle", "marshal", "shelve"})
 UI_LAYER_DIRS = frozenset({"handlers", "views", "keyboards", "webapp"})
 DECISION_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.With, ast.AsyncWith, ast.IfExp, ast.BoolOp, ast.comprehension)
-
-
-@dataclass(frozen=True)
-class TrackVerdict:
-    track_id: int
-    track_name: str
-    plan_summary: str
-    algorithm_spec: str
-    passed: bool
-    status: str
-    elapsed_ms: float
-    time_budget_ms: float
-    blind_mode: bool
-    violations: list[str]
-    remediation_steps: list[str]
 
 
 def _scaled_budget(base_ms: float, file_count: int) -> float:

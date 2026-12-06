@@ -5,7 +5,7 @@ import inspect
 from pathlib import Path
 from typing import Any
 
-from elliott.profiler import profile_callable
+from elliott.dynamic.profiler import profile_callable
 
 UNSAFE_FUZZ_CALLS = frozenset({"remove", "unlink", "rmtree", "system", "popen", "run", "connect", "urlopen"})
 FUZZ_PAYLOADS: dict[str, list[Any]] = {
