@@ -43,7 +43,8 @@ elliott/
 
 ---
 
-## 3. Installation & Offline Usage
+## 3. Installation, Offline Usage & Repository Branch (`main`)
+All stable releases of ELLIOTT reside on the primary **`main`** branch.
 ```bash
 # Editable install (offline)
 pip install --no-build-isolation --no-deps -e /path/to/elliott

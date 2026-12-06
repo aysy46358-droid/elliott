@@ -184,3 +184,22 @@ class TestElliottAuditAndMutationEngine(unittest.TestCase):
             unsafe_mod = proj / "unsafe_top.py"
             unsafe_mod.write_text("import os\nos.system('echo hi')\ndef ok(x: int) -> int:\n    return x\n", encoding="utf-8")
             self.assertEqual(elliott_main(["fuzz", str(unsafe_mod)]), 1)
+
+    def test_class_method_fuzzing_and_all_eight_mutation_classes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            cls_file = proj / "svc_cls.py"
+            cls_file.write_text("class Worker:\n    def divide_item(self, items: list, idx: int) -> int:\n        return items[idx] // idx\n", encoding="utf-8")
+            self.assertEqual(elliott_main(["fuzz", str(cls_file)]), 1)
+
+            mut_proj = proj / "full_mut"
+            (mut_proj / "tests").mkdir(parents=True)
+            (mut_proj / "engine.py").write_text(
+                "def eval_ops(a, b, flag):\n    tmp = a ** 2\n    if a is not None and a in b and not flag:\n        return tmp + 1\n    if a < 0:\n        raise ValueError('neg')\n    return 0\n",
+                encoding="utf-8",
+            )
+            (mut_proj / "tests" / "test_engine.py").write_text(
+                "import unittest\nfrom engine import eval_ops\nclass T(unittest.TestCase):\n    def test_all(self):\n        self.assertEqual(eval_ops(3, [3], False), 10)\n        self.assertEqual(eval_ops(3, [3], True), 0)\n        with self.assertRaises(ValueError):\n            eval_ops(-1, [], False)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(elliott_main(["mutate", str(mut_proj / "engine.py")]), 0)
