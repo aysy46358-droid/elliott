@@ -1,9 +1,10 @@
 import ast
 import math
 import re
+import subprocess
 from pathlib import Path
 
-IGNORED_DIRS = frozenset({".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", "data", "build", "dist"})
+IGNORED_DIRS = frozenset({".git", ".venv", ".mypy_cache", "__pycache__", ".pytest_cache", ".ruff_cache", "data", "build", "dist"})
 SECRET_REGEX = re.compile(r"(AIza[0-9A-Za-z\-_]{30,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{30,}|[0-9]{8,10}:[A-Za-z0-9_-]{35})")
 
 
@@ -63,7 +64,9 @@ def scan_secrets_and_entropy(root: Path, entropy_threshold: float = 4.6) -> list
         if any(part in IGNORED_DIRS for part in rel.parts):
             continue
         if p.name == ".env" or p.suffix in {".db", ".sqlite", ".jks", ".pem"}:
-            findings.append(f"{rel}: Sensitive file artifact exposed in tree")
+            ign = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", str(rel)], check=False).returncode == 0
+            if not ign:
+                findings.append(f"{rel}: Unignored sensitive file exposed to Git")
             continue
         if p.suffix != ".py" or "tests" in rel.parts:
             continue
