@@ -40,7 +40,7 @@ elliott/
 │       ├── __init__.py
 │       └── cli.py                 # CLI router & human/JSON formatters
 └── tests/
-    └── test_elliott_suite.py      # End-to-end verification suite (11 tests, 92% coverage)
+    └── test_elliott_suite.py      # End-to-end verification suite (12 tests, 92% coverage)
 ```
 
 ---
@@ -155,6 +155,10 @@ jobs:
 ```
 
 ---
+
+### Automated CI & Security Auditing
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Executes the 12-test verification suite and `elliott audit elliott --reveal` across Python 3.11 and 3.12 on every push and pull request.
+- **CodeQL Static Security Scanning:** Enabled on `main` to verify zero high-severity alerts and ensure artifact metadata output (`audit_exposed_artifacts`) emits redacted file/line diagnostics without raw secret logging.
 
 ## 10. Acceptable Use Policy
 - **Authorized Repositories Only:** ELLIOTT is engineered for static verification, mutation testing, and local runtime fuzzing of codebases you own or have explicit authorization to audit.
