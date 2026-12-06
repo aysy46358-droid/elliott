@@ -64,7 +64,7 @@ printf "#!/usr/bin/env sh\nPYTHONPATH=/path/to/elliott exec python3 -m elliott.i
 | Command | Why & When to Use | Example |
 | :--- | :--- | :--- |
 | `elliott audit <path> [--reveal] [--json]` | Run all 4 static/architectural/security tracks before committing or merging. Use `--reveal` to see line numbers and fixes; use `--json` for CI pipelines. | `elliott audit . --reveal` |
-| `elliott fuzz <file_or_dir>` | Inject boundary & adversarial inputs (`0`, `-1`, `""`, SQLi payloads, `None`, `[]`) into pure top-level functions and zero-argument class methods (`sync` and `async def`) to catch hidden runtime crashes. | `elliott fuzz services/calc.py` |
+| `elliott fuzz <file_or_dir>` | Inject boundary & adversarial inputs (`0`, `-1`, `""`, SQLi payloads, `None`, `[]`) into pure top-level functions and auto-instantiated class methods (`sync` and `async def`) to catch hidden runtime crashes. | `elliott fuzz services/calc.py` |
 | `elliott mutate <file_or_dir> [--limit N]` | Verify that your test suite actually catches bugs. Mutates operators, logic, boundaries, returns, and statements in an isolated temp copy. | `elliott mutate services/ --limit 5` |
 | `elliott inspect <file.py>` | Fast AST syntax check returning exact `SyntaxError` traceback and fix guidance. | `elliott inspect bot.py` |
 | `elliott profile <file.py> <func> [json_args...]` | Measure wall-clock latency (`ms`), peak RAM (`KB`), exact argument/return types, and raw `Traceback` on failure. | `elliott profile calc.py add '[2, 3]'` |
@@ -116,6 +116,7 @@ printf "#!/usr/bin/env sh\nPYTHONPATH=/path/to/elliott exec python3 -m elliott.i
 - **Python Source Only (`.py`):** AST, taint, fuzzing, and mutation engines analyze Python files only (though `tree` and `secrets` inspect all project files).
 - **Unbounded Intra-Project Taint Scope:** Cross-file taint uses fixed-point call-graph resolution across **any number of chained project files** until reaching SQL/Shell or outbound network sinks (`post`, `put`, `send`, `urlopen`). External remote servers remain black-box boundaries.
 - **Top-Level Import Guard & Python Import Semantics:** `elliott fuzz` pre-scans the AST and aborts with `UnsafeTopLevelImport` if top-level calls exist outside `if __name__ == "__main__":`. However, transitive third-party imports still execute on import per Python language semantics.
+- **Class Instantiation Scope in Fuzzing:** `elliott fuzz` automatically instantiates classes whose `__init__` requires zero arguments, primitive types (`int`, `float`, `str`, `bool`, `list`, `dict`), or simple local classes (depth <= 1). Classes requiring external connections, unannotated parameters, or complex third-party objects are safely skipped rather than mocked.
 - **Declared Checksums vs. Secrets:** Standard hex digests (`32/40/64/128` hex chars) labeled with `sha256`, `md5`, `sha1`, `checksum`, or `digest` are whitelisted to prevent false positives.
 
 ---

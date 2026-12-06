@@ -203,3 +203,14 @@ class TestElliottAuditAndMutationEngine(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(elliott_main(["mutate", str(mut_proj / "engine.py")]), 0)
+
+    def test_parameterized_class_init_fuzzing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "param_cls.py"
+            p.write_text(
+                "class Cfg:\n    def __init__(self, base: int):\n        self.base = base\n\n"
+                "class Calc:\n    def __init__(self, cfg: Cfg, label: str):\n        self.cfg = cfg\n        self.label = label\n"
+                "    def compute(self, x: int) -> float:\n        return self.cfg.base / x\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(elliott_main(["fuzz", str(p)]), 1)

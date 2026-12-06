@@ -8,6 +8,7 @@ from typing import Any
 from elliott.dynamic.profiler import profile_callable
 
 UNSAFE_FUZZ_CALLS = frozenset({"remove", "unlink", "rmtree", "system", "popen", "run", "connect", "urlopen"})
+BASIC_INIT_DEFAULTS: dict[Any, Any] = {int: 1, float: 1.0, str: "test", bool: False, list: [], dict: {}}
 FUZZ_PAYLOADS: dict[str, list[Any]] = {
     "int": [0, -1, 1, 10**9],
     "float": [0.0, -1.5, float("inf")],
@@ -41,15 +42,33 @@ def _is_pure_fuzz_target(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> b
     return True
 
 
+def _instantiate_class(cls: type, depth: int = 0) -> Any | None:
+    if depth > 1:
+        return None
+    try:
+        sig = inspect.signature(cls)
+        kwargs: dict[str, Any] = {}
+        for name, param in sig.parameters.items():
+            if param.default is not inspect.Parameter.empty or param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD):
+                continue
+            if param.annotation in BASIC_INIT_DEFAULTS:
+                val = BASIC_INIT_DEFAULTS[param.annotation]
+                kwargs[name] = val.copy() if isinstance(val, (list, dict)) else val
+            elif isinstance(param.annotation, type) and (nested := _instantiate_class(param.annotation, depth + 1)) is not None:
+                kwargs[name] = nested
+            else:
+                return None
+        return cls(**kwargs)
+    except (TypeError, ValueError, RuntimeError, AttributeError):
+        return None
+
+
 def _build_fuzz_vectors(fn: Any) -> list[list[Any]]:
     sig = inspect.signature(fn)
     params = [p for p in sig.parameters.values() if p.default is inspect.Parameter.empty and p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)]
     if not params:
         return [[]]
-    per_param: list[list[Any]] = []
-    for p in params:
-        ann = getattr(p.annotation, "__name__", str(p.annotation)) if p.annotation is not inspect.Parameter.empty else ""
-        per_param.append(FUZZ_PAYLOADS.get(ann, [0, "", [], None]))
+    per_param = [FUZZ_PAYLOADS.get(getattr(p.annotation, "__name__", str(p.annotation)) if p.annotation is not inspect.Parameter.empty else "", [0, "", [], None]) for p in params]
     return [[vals[i % len(vals)] for vals in per_param] for i in range(4)]
 
 
@@ -60,16 +79,14 @@ def _invoke_sync_or_async(fn: Any, args: list[Any]) -> Any:
 def _collect_callables(mod: Any, tree: ast.Module) -> list[tuple[str, Any]]:
     targets: list[tuple[str, Any]] = []
     for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_pure_fuzz_target(node):
-            if callable(fn := getattr(mod, node.name, None)):
-                targets.append((node.name, fn))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_pure_fuzz_target(node) and callable(fn := getattr(mod, node.name, None)):
+            targets.append((node.name, fn))
         elif isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
             cls = getattr(mod, node.name, None)
-            if isinstance(cls, type) and not inspect.signature(cls).parameters:
-                inst = cls()
+            if isinstance(cls, type) and (inst := _instantiate_class(cls)) is not None:
                 for item in node.body:
                     if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_pure_fuzz_target(item) and callable(m := getattr(inst, item.name, None)):
-                            targets.append((f"{node.name}.{item.name}", m))
+                        targets.append((f"{node.name}.{item.name}", m))
     return targets
 
 
