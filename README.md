@@ -1,6 +1,6 @@
 # ELLIOTT — Autonomous Code Control, Cross-File Taint, Dynamic Fuzzing & 8-Class Mutation Engine
 
-**Official Website & Download Portal:** [https://github.io](https://github.io)
+**Official Website & Download Portal:** [https://aysy46358-droid.github.io/elliott/](https://aysy46358-droid.github.io/elliott/)
 
 **ELLIOTT** (`elliott`) is a standalone, pure-Python 3.11+ static analysis, runtime fuzzing, and AST mutation verification engine with **zero third-party runtime dependencies**. It works 100% offline across Android (Termux), Linux, macOS, Windows, and CI/CD pipelines.
 
