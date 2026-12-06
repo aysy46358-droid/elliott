@@ -8,6 +8,14 @@ IGNORED_DIRS = frozenset({".git", ".venv", ".mypy_cache", "__pycache__", ".pytes
 SECRET_REGEX = re.compile(r"(AIza[0-9A-Za-z\-_]{30,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{30,}|[0-9]{8,10}:[A-Za-z0-9_-]{35})")
 
 
+
+HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+HASH_CONTEXT_WORDS = ("sha256", "sha512", "sha1", "md5", "checksum", "digest")
+
+
+def _is_declared_checksum(token: str, line_lower: str) -> bool:
+    return len(token) in {32, 40, 64, 128} and set(token) <= HEX_CHARS and any(w in line_lower for w in HASH_CONTEXT_WORDS)
+
 def _shannon_entropy(text: str) -> float:
     if not text:
         return 0.0

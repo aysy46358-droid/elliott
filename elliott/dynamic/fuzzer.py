@@ -18,6 +18,20 @@ FUZZ_PAYLOADS: dict[str, list[Any]] = {
 }
 
 
+
+def find_unsafe_top_level_calls(tree: ast.Module) -> list[int]:
+    unsafe_lines: list[int] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Import, ast.ImportFrom)):
+            continue
+        if isinstance(node, ast.If) and "__name__" in ast.unparse(node.test):
+            continue
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Call):
+                unsafe_lines.append(getattr(node, "lineno", 0))
+                break
+    return unsafe_lines
+
 def _is_pure_fuzz_target(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     if func_node.name.startswith("_"):
         return False
@@ -49,6 +63,8 @@ def _invoke_sync_or_async(fn: Any, args: list[Any]) -> Any:
 
 def fuzz_python_file(file_path: Path) -> list[dict[str, Any]]:
     tree = ast.parse(file_path.read_text(encoding="utf-8"), filename=str(file_path))
+    if unsafe_lines := find_unsafe_top_level_calls(tree):
+        return [{"function": "<module>", "args": "[]", "error_type": "UnsafeTopLevelImport", "line": unsafe_lines[0], "source": "top-level call", "remediation": "Wrap top-level execution inside if __name__ == \x27__main__\x27: before fuzzing.", "raw_traceback": ""}]
     safe_names = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_pure_fuzz_target(n)]
     if not safe_names:
         return []

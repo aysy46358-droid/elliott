@@ -109,8 +109,9 @@ PYTHONPATH=/path/to/elliott python3 -m elliott.cli audit /path/to/project --reve
 
 ### Limitations & Scope Boundaries
 - **Python Source Only (`.py`):** AST, taint, fuzzing, and mutation engines analyze Python files only (though `tree` and `secrets` inspect all project files).
-- **Intra-Process Taint Scope:** Cross-file taint tracks string propagation across up to 4 call hops; it does not trace across external network boundaries or databases.
-- **Top-Level Module Import During Fuzzing/Profiling:** `elliott fuzz` and `elliott profile` import the target Python module to execute functions; modules with heavy top-level side effects on import should be guarded with `if __name__ == "__main__":`.
+- **Unbounded Intra-Project Taint Scope:** Cross-file taint uses fixed-point call-graph resolution across **any number of chained project files** until reaching SQL/Shell or outbound network sinks (`post`, `put`, `send`, `urlopen`). External remote servers remain black-box boundaries.
+- **Top-Level Import Guard & Python Import Semantics:** `elliott fuzz` pre-scans the AST and aborts with `UnsafeTopLevelImport` if top-level calls exist outside `if __name__ == "__main__":`. However, transitive third-party imports still execute on import per Python language semantics.
+- **Declared Checksums vs. Secrets:** Standard hex digests (`32/40/64/128` hex chars) labeled with `sha256`, `md5`, `sha1`, `checksum`, or `digest` are whitelisted to prevent false positives.
 
 ---
 

@@ -1,7 +1,7 @@
 import ast
 from pathlib import Path
 
-DANGEROUS_SINKS = frozenset({"execute", "executemany", "executescript", "system", "popen", "run", "Popen"})
+DANGEROUS_SINKS = frozenset({"execute", "executemany", "executescript", "system", "popen", "run", "Popen", "post", "put", "send", "sendall", "urlopen"})
 
 
 def _is_dynamic_string(node: ast.AST) -> bool:
@@ -59,7 +59,7 @@ def _extract_return_taint(node: ast.FunctionDef | ast.AsyncFunctionDef, rel: Pat
 
 def _collect_tainted_callables(trees: list[tuple[Path, ast.AST]]) -> dict[str, str]:
     tainted_funcs: dict[str, str] = {}
-    for _ in range(4):
+    while True:
         changed = False
         for rel, tree in trees:
             for node in ast.walk(tree):

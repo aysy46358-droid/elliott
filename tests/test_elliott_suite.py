@@ -164,3 +164,23 @@ class TestElliottAuditAndMutationEngine(unittest.TestCase):
             clean_dir.mkdir()
             (clean_dir / "ok.py").write_text("def inc(n: int) -> int:\n    return n + 1\n", encoding="utf-8")
             self.assertEqual(elliott_main(["audit", str(clean_dir), "--json"]), 0)
+
+    def test_checksum_whitelist_unbounded_taint_and_top_level_import_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            (proj / "hashes.py").write_text(
+                'EXPECTED_SHA256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"\n',
+                encoding="utf-8",
+            )
+            for i in range(1, 6):
+                prev = f"from hop{i - 1} import fn{i - 1}\ndef fn{i}(x):\n    return fn{i - 1}(x)\n" if i > 1 else "def fn1(x):\n    return f'token={x}'\n"
+                (proj / f"hop{i}.py").write_text(prev, encoding="utf-8")
+            (proj / "hop6.py").write_text("from hop5 import fn5\ndef send_out(api, x):\n    payload = fn5(x)\n    api.post(payload)\n", encoding="utf-8")
+            v2 = run_track_2_stdlib_purity(proj)
+            self.assertFalse(v2.passed)
+            self.assertFalse(any("hashes.py" in item for item in v2.violations))
+            self.assertTrue(any("hop6.py" in item and "post()" in item for item in v2.violations))
+
+            unsafe_mod = proj / "unsafe_top.py"
+            unsafe_mod.write_text("import os\nos.system('echo hi')\ndef ok(x: int) -> int:\n    return x\n", encoding="utf-8")
+            self.assertEqual(elliott_main(["fuzz", str(unsafe_mod)]), 1)
