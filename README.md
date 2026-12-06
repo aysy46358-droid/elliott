@@ -24,6 +24,7 @@ elliott/
 ├── .gitignore                     # Git ignore rules for build/cache artifacts
 ├── pyproject.toml                 # Package metadata & CLI entry point
 ├── README.md                      # Complete engineering manual
+├── ROADMAP.md                     # Future releases & v1.1.0+ engineering roadmap
 ├── elliott/
 │   ├── __init__.py
 │   ├── cli.py                     # Backward-compatible CLI entrypoint wrapper
