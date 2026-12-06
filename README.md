@@ -38,7 +38,7 @@ elliott/
 │       ├── __init__.py
 │       └── cli.py                 # CLI router & human/JSON formatters
 └── tests/
-    └── test_elliott_suite.py      # End-to-end verification suite (>= 85% coverage)
+    └── test_elliott_suite.py      # End-to-end verification suite (11 tests, 92% coverage)
 ```
 
 ---
@@ -63,7 +63,7 @@ printf "#!/usr/bin/env sh\nPYTHONPATH=/path/to/elliott exec python3 -m elliott.i
 | Command | Why & When to Use | Example |
 | :--- | :--- | :--- |
 | `elliott audit <path> [--reveal] [--json]` | Run all 4 static/architectural/security tracks before committing or merging. Use `--reveal` to see line numbers and fixes; use `--json` for CI pipelines. | `elliott audit . --reveal` |
-| `elliott fuzz <file_or_dir>` | Inject boundary & adversarial inputs (`0`, `-1`, `""`, SQLi payloads, `None`, `[]`) into pure sync and `async def` functions to catch hidden runtime crashes. | `elliott fuzz services/calc.py` |
+| `elliott fuzz <file_or_dir>` | Inject boundary & adversarial inputs (`0`, `-1`, `""`, SQLi payloads, `None`, `[]`) into pure top-level functions and zero-argument class methods (`sync` and `async def`) to catch hidden runtime crashes. | `elliott fuzz services/calc.py` |
 | `elliott mutate <file_or_dir> [--limit N]` | Verify that your test suite actually catches bugs. Mutates operators, logic, boundaries, returns, and statements in an isolated temp copy. | `elliott mutate services/ --limit 5` |
 | `elliott inspect <file.py>` | Fast AST syntax check returning exact `SyntaxError` traceback and fix guidance. | `elliott inspect bot.py` |
 | `elliott profile <file.py> <func> [json_args...]` | Measure wall-clock latency (`ms`), peak RAM (`KB`), exact argument/return types, and raw `Traceback` on failure. | `elliott profile calc.py add '[2, 3]'` |
@@ -90,7 +90,7 @@ printf "#!/usr/bin/env sh\nPYTHONPATH=/path/to/elliott exec python3 -m elliott.i
    - Rejects mutable default arguments (`def f(x=[])` or `x={}`) -> *Fix: default to `None` and initialize inside the function.*
    - Rejects classes defining `__eq__` without `__hash__` -> *Fix: define `__hash__` or use `@dataclass(frozen=True)`.*
 2. **Track 2 — Security, Cross-File Taint & Dead Code:**
-   - Traces dynamic strings (`f-strings`, `+`, `%`, `.format()`) across multiple files/functions into dangerous sinks (`execute()`, `executemany()`, `executescript()`, `subprocess.run()`, `os.system()`, `os.popen()`).
+   - Traces dynamic strings (`f-strings`, `+`, `%`, `.format()`) across multiple files/functions into dangerous SQL, shell, or outbound network sinks (`execute()`, `executemany()`, `executescript()`, `subprocess.run()`, `os.system()`, `os.popen()`, `post()`, `put()`, `send()`, `sendall()`, `urlopen()`).
    - Flags unreachable statements written after `return` or `raise`.
    - Blocks unsafe stdlib modules/calls (`pickle`, `marshal`, `shelve`, `eval`, `exec`, `shell=True`) and silent exception swallowing (`except: pass`).
    - Isolates exposed high-entropy secrets (`H > 4.5`) and `.env`/`.db`/`.sqlite`/`.pem`/`.jks` files not ignored in `.gitignore`.
@@ -107,7 +107,7 @@ printf "#!/usr/bin/env sh\nPYTHONPATH=/path/to/elliott exec python3 -m elliott.i
 ## 7. Strengths vs. Limitations (Honest Trade-Offs)
 
 ### Strengths
-- **Zero Third-Party Dependencies:** Runs purely on Python 3.11+ standard library; immune to dependency rot.
+- **Zero Third-Party Dependencies:** Runs purely on the Python 3.11+ standard library with no external package requirements.
 - **Cross-File Taint & 8-Class Mutation:** Catches multi-file injection flows and weak test suites (`assert True` or `0 mutants` fail automatically).
 - **Safe Sandbox Isolation:** Mutation testing runs on an isolated temporary copy and never modifies your working tree.
 
@@ -149,3 +149,15 @@ jobs:
           python-version: "3.11"
       - run: PYTHONPATH=/path/to/elliott python -m elliott.cli audit . --reveal --json
 ```
+
+---
+
+## 10. Acceptable Use Policy
+- **Authorized Repositories Only:** ELLIOTT is engineered for static verification, mutation testing, and local runtime fuzzing of codebases you own or have explicit authorization to audit.
+- **No Remote Exploitation:** The runtime fuzzer executes local Python callables only and must not be adapted to send adversarial payloads against external networks or third-party services.
+
+---
+
+## 11. Privacy & Local-Only Data Policy
+- **Zero Telemetry & Zero Network Calls:** ELLIOTT performs 100% of its AST parsing, secret scanning, fuzzing, and mutation testing locally on your machine. It transmits no source code, file paths, metrics, or detected secrets to any external server.
+- **Temporary Sandbox Cleanup:** During `elliott mutate`, source files are copied into an OS-managed `TemporaryDirectory` that is deleted automatically immediately after the run finishes.
