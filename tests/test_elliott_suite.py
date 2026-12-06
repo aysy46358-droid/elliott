@@ -54,7 +54,7 @@ class TestElliottAuditAndMutationEngine(unittest.TestCase):
             self.assertFalse(run_track_1_data_model(root).passed)
             self.assertFalse(run_track_2_stdlib_purity(root).passed)
             self.assertFalse(run_track_4_patterns_and_zero_mock(root).passed)
-            self.assertFalse(run_track_3_complexity(root, budget_ms=0.0001).passed)
+            self.assertEqual(run_track_3_complexity(root, budget_ms=-100.0).status, "SLOW")
 
     def test_mutation_engine_kills_mutants_with_strong_tests_and_catches_weak_tests(self):
         variants = generate_mutated_variants("def is_adult(age):\n    return age >= 18\n")
@@ -67,7 +67,7 @@ class TestElliottAuditAndMutationEngine(unittest.TestCase):
             (proj / "tests" / "test_calc.py").write_text(
                 "import unittest\nfrom calc import check_positive\n"
                 "class T(unittest.TestCase):\n"
-                "    def test_ok(self):\n        self.assertTrue(check_positive(5))\n        self.assertFalse(check_positive(0))\n",
+                "    def test_ok(self):\n        self.assertTrue(check_positive(1))\n        self.assertFalse(check_positive(0))\n",
                 encoding="utf-8",
             )
             strong_rep = run_mutation_suite(proj, ["calc.py"])
@@ -144,3 +144,23 @@ class TestElliottAuditAndMutationEngine(unittest.TestCase):
             )
             self.assertEqual(elliott_main(["mutate", str(ops)]), 0)
             self.assertEqual(elliott_main(["mutate", str(clean_proj), "--limit", "1"]), 0)
+
+    def test_cross_file_taint_dead_code_fuzzer_and_json_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            (proj / "step1.py").write_text("def make_q(u):\n    return f'SELECT * FROM t WHERE id={u}'\n", encoding="utf-8")
+            (proj / "step2.py").write_text("from step1 import make_q\ndef forward_q(u):\n    return make_q(u)\n", encoding="utf-8")
+            (proj / "step3.py").write_text("from step2 import forward_q\ndef exec_q(cur, u):\n    q = forward_q(u)\n    cur.execute(q)\n    return 1\n    x = 2\n", encoding="utf-8")
+            v2 = run_track_2_stdlib_purity(proj)
+            self.assertFalse(v2.passed)
+            self.assertTrue(any("Cross-file taint" in item for item in v2.violations))
+            self.assertTrue(any("dead code" in item for item in v2.violations))
+
+            fuzz_file = proj / "calc_async.py"
+            fuzz_file.write_text("async def safe_div(a: int, b: int) -> float:\n    return a / b\n", encoding="utf-8")
+            self.assertEqual(elliott_main(["fuzz", str(fuzz_file)]), 1)
+
+            clean_dir = proj / "clean_only"
+            clean_dir.mkdir()
+            (clean_dir / "ok.py").write_text("def inc(n: int) -> int:\n    return n + 1\n", encoding="utf-8")
+            self.assertEqual(elliott_main(["audit", str(clean_dir), "--json"]), 0)

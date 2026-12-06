@@ -1,4 +1,6 @@
+import asyncio
 import importlib.util
+import inspect
 import json
 import sys
 from dataclasses import asdict
@@ -10,28 +12,30 @@ from elliott.explorer import (
     read_numbered_lines,
     scan_secrets_and_entropy,
 )
+from elliott.fuzzer import fuzz_python_file
 from elliott.mutator import run_mutation_suite
 from elliott.profiler import inspect_python_file, profile_callable
 from elliott.tracks import run_all_tracks
 
 
-def _print_tracks(root: Path, blind: bool = True) -> bool:
+def _print_tracks(root: Path, blind: bool = True, as_json: bool = False) -> bool:
     verdicts = run_all_tracks(root, blind=blind)
-    all_ok = True
+    if as_json:
+        print(json.dumps([asdict(v) for v in verdicts], ensure_ascii=False, indent=2))
+        return all(v.passed for v in verdicts)
     print(f"[ELLIOTT] Target: {root} | blind_mode={blind}")
     for v in verdicts:
-        print(f"  [Track {v.track_id}: {v.track_name}] -> {'PASS' if v.passed else 'FAIL'} ({v.elapsed_ms}ms / {v.time_budget_ms}ms)")
+        print(f"  [Track {v.track_id}: {v.track_name}] -> {v.status} ({v.elapsed_ms}ms / {v.time_budget_ms}ms)")
         print(f"    Plan: {v.plan_summary} | Algo: {v.algorithm_spec}")
-        if not v.passed:
-            all_ok = False
-            if blind:
-                print(f"    ! {len(v.violations)} violation(s) masked in blind mode (pass --reveal for diagnostics & remediation).")
+        if v.violations:
+            if blind and v.status == "FAIL":
+                print(f"    ! {len(v.violations)} violation(s) masked in blind mode (pass --reveal).")
             else:
                 for item in v.violations[:5]:
                     print(f"    ! {item}")
                 for fix in v.remediation_steps:
                     print(f"    -> Fix: {fix}")
-    return all_ok
+    return all(v.passed for v in verdicts)
 
 
 def _run_profile_cli(target: Path, func_name: str, raw_args: list[str]) -> int:
@@ -45,20 +49,25 @@ def _run_profile_cli(target: Path, func_name: str, raw_args: list[str]) -> int:
     fn = getattr(mod, func_name, None)
     if not callable(fn):
         return 2
-    rep = profile_callable(fn, *(json.loads(a) for a in raw_args))
+    parsed = [json.loads(a) for a in raw_args]
+    runner = (lambda *a: asyncio.run(fn(*a))) if inspect.iscoroutinefunction(fn) else fn
+    rep = profile_callable(runner, *parsed)
     print(json.dumps(asdict(rep), ensure_ascii=False, indent=2))
     return 0 if rep.ok else 1
 
 
+def _run_fuzz_cli(target: Path) -> int:
+    files = [target] if target.is_file() else [p for p in sorted(target.rglob("*.py")) if not any(x in {".git", ".venv", "__pycache__", "tests", "gates"} for x in p.relative_to(target).parts)]
+    all_crashes = [c for f in files for c in fuzz_python_file(f)]
+    print(json.dumps({"files_scanned": len(files), "crashes": all_crashes}, ensure_ascii=False, indent=2))
+    return 0 if not all_crashes else 1
+
+
 def _run_mutate_cli(target: Path, limit: int | None = None) -> int:
     root = target.parent if target.is_file() else target
-    py_files = [target.name] if target.is_file() else [
-        str(p.relative_to(root)) for p in sorted(root.rglob("*.py"))
-        if p.name != "__init__.py" and not any(part in {".git", ".venv", "__pycache__", "tests", "gates"} for part in p.relative_to(root).parts)
-    ]
+    py_files = [target.name] if target.is_file() else [str(p.relative_to(root)) for p in sorted(root.rglob("*.py")) if p.name != "__init__.py" and not any(part in {".git", ".venv", "__pycache__", "tests", "gates"} for part in p.relative_to(root).parts)]
     if limit is not None and limit > 0:
         py_files = py_files[:limit]
-    print(f"[ELLIOTT MUTATION] Scanning {len(py_files)} file(s) in {root}...")
     m_rep = run_mutation_suite(root, py_files)
     print(f"[ELLIOTT MUTATION] Total={m_rep.total_mutants} Killed={m_rep.killed} Survived={m_rep.survived} Score={m_rep.score_pct}%")
     return 0 if m_rep.passed else 1
@@ -81,33 +90,27 @@ def _run_explore_cli(cmd: str, target: Path) -> int:
     return 2
 
 
-
-def _parse_limit(args: list[str]) -> int | None:
-    idx = args.index("--limit") if "--limit" in args else -1
-    return int(args[idx + 1]) if idx >= 0 and len(args) > idx + 1 else None
-
 def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv[1:]
     if len(args) < 2:
-        print("Usage: elliott [audit|tracks|mutate|inspect|profile|tree|lines|imports|secrets] <path> [args...] [--reveal]")
+        print("Usage: elliott [audit|fuzz|mutate|inspect|profile|tree|lines|imports|secrets] <path> [--reveal] [--json]")
         return 2
-    cmd, target, blind = args[0], Path(args[1]).resolve(), "--reveal" not in args
+    cmd, target, blind, as_json = args[0], Path(args[1]).resolve(), "--reveal" not in args, "--json" in args
     if not target.exists():
         return 2
     if cmd in {"audit", "tracks"}:
-        return 0 if _print_tracks(target, blind=blind) else 1
-    if cmd == "inspect" and target.is_file():
-        rep = inspect_python_file(target)
+        return 0 if _print_tracks(target, blind=blind, as_json=as_json) else 1
+    if cmd == "fuzz":
+        return _run_fuzz_cli(target)
+    if cmd == "inspect":
+        rep = inspect_python_file(target) if target.is_file() else {"syntax_ok": False}
         print(json.dumps(rep, ensure_ascii=False, indent=2))
-        return 0 if rep.get("syntax_ok") else 1
-    if cmd == "profile" and len(args) >= 3:
-        return _run_profile_cli(target, args[2], args[3:])
+        return int(not rep.get("syntax_ok"))
+    if cmd == "profile":
+        return _run_profile_cli(target, args[2], [a for a in args[3:] if not a.startswith("--")])
     if cmd == "mutate":
-        lim = _parse_limit(args)
-        return _run_mutate_cli(target, limit=lim)
-    if cmd in {"tree", "lines", "imports", "secrets"}:
-        return _run_explore_cli(cmd, target)
-    return 2
+        return _run_mutate_cli(target, limit=int(args[args.index("--limit") + 1]) if "--limit" in args else None)
+    return _run_explore_cli(cmd, target)
 
 
 if __name__ == "__main__":

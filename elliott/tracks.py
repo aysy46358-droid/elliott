@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from elliott.explorer import scan_secrets_and_entropy
-from elliott.taint import scan_taint_flows
+from elliott.taint import scan_project_taint_and_dead_code
 
 FORBIDDEN_MOCKS = frozenset({"unittest.mock", "mock", "pytest_mock"})
 UNSAFE_STDLIB = frozenset({"pickle", "cPickle", "marshal", "shelve"})
@@ -19,12 +19,24 @@ class TrackVerdict:
     plan_summary: str
     algorithm_spec: str
     passed: bool
+    status: str
     elapsed_ms: float
     time_budget_ms: float
     blind_mode: bool
     violations: list[str]
     remediation_steps: list[str]
 
+
+def _scaled_budget(base_ms: float, file_count: int) -> float:
+    return round(base_ms + (file_count * 30.0), 1)
+
+
+def _make_verdict(tid: int, name: str, plan: str, algo: str, elapsed: float, budget: float, blind: bool, violations: list[str], fixes: list[str]) -> TrackVerdict:
+    if violations:
+        return TrackVerdict(tid, name, plan, algo, False, "FAIL", elapsed, budget, blind, violations, fixes)
+    if elapsed > budget:
+        return TrackVerdict(tid, name, plan, algo, True, "SLOW", elapsed, budget, blind, [f"Code valid, but audit exceeded budget ({elapsed}ms > {budget}ms)"], ["Pass --timeout <ms> on large repositories."])
+    return TrackVerdict(tid, name, plan, algo, True, "PASS", elapsed, budget, blind, [], [])
 
 def _py_files(root: Path) -> list[Path]:
     ignored = {".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", "data", "build", "dist"}
@@ -61,10 +73,8 @@ def run_track_1_data_model(root: Path, budget_ms: float = 1500.0, blind: bool = 
         except SyntaxError as exc:
             violations.append(f"{rel}:{exc.lineno} SyntaxError: {exc.msg}")
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)
-    if elapsed > budget_ms:
-        violations.append(f"Time budget exceeded: {elapsed}ms > {budget_ms}ms")
     fixes = ["Use `None` instead of mutable defaults and define `__hash__` or `@dataclass(frozen=True)` with `__eq__`."] if violations else []
-    return TrackVerdict(1, "Python Data Model & Type Contracts", "Verify AST, dunder contracts (__eq__/__hash__), & immutable defaults.", "AST Single-Pass Visitor O(N)", not violations, elapsed, budget_ms, blind, violations, fixes)
+    return _make_verdict(1, "Python Data Model & Type Contracts", "Verify AST, dunder contracts (__eq__/__hash__), & immutable defaults.", "AST Single-Pass Visitor O(N)", elapsed, _scaled_budget(budget_ms, len(_py_files(root))), blind, violations, fixes)
 
 
 def _scan_unsafe_call(node: ast.Call, rel: Path) -> str | None:
@@ -88,22 +98,20 @@ def _scan_unsafe(node: ast.AST, rel: Path) -> str | None:
 
 
 def run_track_2_stdlib_purity(root: Path, budget_ms: float = 1500.0, blind: bool = True) -> TrackVerdict:
-    t0, violations = time.perf_counter_ns(), scan_secrets_and_entropy(root)
-    for f in _py_files(root):
+    files = _py_files(root)
+    t0, violations = time.perf_counter_ns(), scan_secrets_and_entropy(root) + scan_project_taint_and_dead_code(root, files)
+    for f in files:
         rel = f.relative_to(root)
         if "tests" in rel.parts:
             continue
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
             violations.extend(issue for node in ast.walk(tree) if (issue := _scan_unsafe(node, rel)))
-            violations.extend(scan_taint_flows(tree, rel))
         except SyntaxError:
             continue
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)
-    if elapsed > budget_ms:
-        violations.append(f"Time budget exceeded: {elapsed}ms > {budget_ms}ms")
     fixes = ["Move secrets to `.env`, replace `pickle`/`eval` with `json`, and log exceptions explicitly."] if violations else []
-    return TrackVerdict(2, "Standard Library, Secrets & Safety", "Isolate secrets, block pickle/eval/shell=True & silent except.", "Shannon Entropy + AST Safety Audit O(N)", not violations, elapsed, budget_ms, blind, violations, fixes)
+    return _make_verdict(2, "Standard Library, Secrets & Safety", "Isolate secrets, cross-file taint, dead code & unsafe calls.", "Cross-File Taint + Entropy Audit O(N)", elapsed, _scaled_budget(budget_ms, len(files)), blind, violations, fixes)
 
 
 def run_track_3_complexity(root: Path, max_cc: int = 14, budget_ms: float = 2000.0, blind: bool = True) -> TrackVerdict:
@@ -120,10 +128,8 @@ def run_track_3_complexity(root: Path, max_cc: int = 14, budget_ms: float = 2000
                 if cc > max_cc:
                     violations.append(f"{rel}:{node.lineno} '{node.name}' CC={cc} > {max_cc}")
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)
-    if elapsed > budget_ms:
-        violations.append(f"Time budget exceeded: {elapsed}ms > {budget_ms}ms")
     fixes = [f"Split functions with CC > {max_cc} into focused single-responsibility helpers."] if violations else []
-    return TrackVerdict(3, "Algorithmic Complexity & Time Budget", f"Bound McCabe CC <= {max_cc} within strict time budget.", "McCabe Branch Counting O(N)", not violations, elapsed, budget_ms, blind, violations, fixes)
+    return _make_verdict(3, "Algorithmic Complexity & Time Budget", f"Bound McCabe CC <= {max_cc} within scaled time budget.", "McCabe Branch Counting O(N)", elapsed, _scaled_budget(budget_ms, len(_py_files(root))), blind, violations, fixes)
 
 
 def _detect_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
@@ -198,10 +204,8 @@ def run_track_4_patterns_and_zero_mock(root: Path, budget_ms: float = 2000.0, bl
             continue
     violations.extend(f"Circular import cycle: {' <-> '.join(c)}" for c in _detect_cycles(graph))
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)
-    if elapsed > budget_ms:
-        violations.append(f"Time budget exceeded: {elapsed}ms > {budget_ms}ms")
     fixes = ["Route UI data access through `services/` (Repository Pattern), split God Classes (>12 methods), and break import cycles."] if violations else []
-    return TrackVerdict(4, "Classic Patterns, Layer Isolation & Zero-Mock", "Enforce Repository Pattern, SRP (no God Classes), Tarjan SCC & Zero-Mock.", "Tarjan SCC + Layered Graph Audit O(V+E)", not violations, elapsed, budget_ms, blind, violations, fixes)
+    return _make_verdict(4, "Classic Patterns, Layer Isolation & Zero-Mock", "Enforce Repository Pattern, SRP (no God Classes), Tarjan SCC & Zero-Mock.", "Tarjan SCC + Layered Graph Audit O(V+E)", elapsed, _scaled_budget(budget_ms, len(_py_files(root))), blind, violations, fixes)
 
 
 def run_all_tracks(root: Path, blind: bool = True) -> list[TrackVerdict]:
