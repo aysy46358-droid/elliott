@@ -16,6 +16,8 @@ ELLIOTT enforces strict separation of concerns across four isolated layers:
 
 ```text
 elliott/
+├── docs/
+│   └── index.html                 # Official GitHub Pages documentation & download portal
 ├── LICENSE                        # MIT Open-Source License
 ├── .gitignore                     # Git ignore rules for build/cache artifacts
 ├── pyproject.toml                 # Package metadata & CLI entry point
