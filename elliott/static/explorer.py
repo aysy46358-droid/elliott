@@ -81,7 +81,7 @@ def scan_secrets_and_entropy(root: Path, entropy_threshold: float = 4.6) -> list
         for ln_no, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
             if SECRET_REGEX.search(line):
                 findings.append(f"{rel}:{ln_no} High-confidence secret pattern detected")
-            for token in re.findall(r"['\"]([A-Za-z0-9_\-+/=]{28,})['\"]", line):
-                if _shannon_entropy(token) >= entropy_threshold:
-                    findings.append(f"{rel}:{ln_no} High-entropy string ({_shannon_entropy(token):.2f} bits)")
+            for candidate in re.findall(r"['\"]([A-Za-z0-9_\-+/=]{28,})['\"]", line):
+                if _shannon_entropy(candidate) >= entropy_threshold:
+                    findings.append(f"{rel}:{ln_no} High-entropy string ({_shannon_entropy(candidate):.2f} bits)")
     return findings

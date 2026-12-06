@@ -84,9 +84,9 @@ def _run_explore_cli(cmd: str, target: Path) -> int:
         print(json.dumps(build_import_map(target), ensure_ascii=False, indent=2))
         return 0
     if cmd == "secrets":
-        hits = scan_secrets_and_entropy(target)
-        print("\n".join(hits) if hits else "No secrets or exposed artifacts detected.")
-        return 0 if not hits else 1
+        findings = scan_secrets_and_entropy(target)
+        sys.stdout.write(("\n".join(findings) if findings else "No secrets or exposed artifacts detected.") + "\n")
+        return 0 if not findings else 1
     return 2
 
 
