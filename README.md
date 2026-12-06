@@ -36,6 +36,21 @@ python3 -m elliott.cli audit . --reveal
 - `elliott secrets <path>` — Scan for exposed tokens and unignored sensitive files.
 - `elliott tree <path>` / `imports <path>` / `inspect <file>` / `profile <file> <func>` — Inspection utilities.
 
+## Project Structure
+
+```text
+elliott/
+├── docs/              # Documentation & download portal (GitHub Pages)
+├── elliott/
+│   ├── domain/        # Immutable data models
+│   ├── static/        # AST checks, taint tracker & Tarjan SCC
+│   ├── dynamic/       # Runtime profiler, fuzzer & AST mutator
+│   └── interfaces/    # CLI entrypoint & output formatters
+├── tests/             # Automated verification suite
+├── ROADMAP.md         # Planned upgrades (v1.1.0+)
+└── LICENSE            # MIT License
+```
+
 ## Limitations
 
 - Analyzes Python (`.py`) files only.
