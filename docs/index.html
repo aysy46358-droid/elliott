@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ELLIOTT — Deterministic Python Static &amp; Dynamic Auditor</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .badge {
+      display: inline-block;
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: var(--green);
+      border: 1px solid var(--green);
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+      margin-bottom: 0.75rem;
+    }
+    h1 { font-size: 2.25rem; letter-spacing: 1px; margin-bottom: 0.5rem; }
+    .subtitle { color: var(--muted); font-size: 1.05rem; }
+    .actions { margin-top: 1.25rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .btn {
+      text-decoration: none;
+      padding: 0.55rem 1rem;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--surface);
+    }
+    .btn-primary { background: #238636; border-color: #2ea043; color: #ffffff; }
+    section { margin-bottom: 2.25rem; }
+    h2 { font-size: 1.3rem; margin-bottom: 0.85rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.1rem;
+    }
+    .card h3 { font-size: 1rem; color: var(--accent); margin-bottom: 0.4rem; }
+    .card p { font-size: 0.9rem; color: var(--muted); }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+    .pass { color: var(--green); font-weight: bold; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 1.25rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">ZERO EXTERNAL DEPENDENCIES · PYTHON 3.11+ · MIT LICENSE</div>
+      <h1>ELLIOTT</h1>
+      <p class="subtitle">Deterministic Static Analysis, Cross-File Taint Tracking, Async Fuzzing, and AST Mutation Engine for Python Repositories.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com">View Source on GitHub</a>
+        <a class="btn" href="https://github.com">Full Technical Catalog</a>
+      </div>
+    </header>
+
+    <section>
+      <h2>Four-Track Verification Architecture</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Track 1: Python Data Model</h3>
+          <p>Single-pass AST visitor verifying dunder contracts (__eq__, __hash__), type hints, and mutable default arguments.</p>
+        </div>
+        <div class="card">
+          <h3>Track 2: Taint &amp; Artifact Safety</h3>
+          <p>Cross-file call-graph taint propagation from untrusted sources to SQL/Shell sinks, dead-code detection, and entropy auditing.</p>
+        </div>
+        <div class="card">
+          <h3>Track 3: Algorithmic Complexity</h3>
+          <p>Enforces bounded McCabe Cyclomatic Complexity (CC &le; 14) with hardware-calibrated execution budgets.</p>
+        </div>
+        <div class="card">
+          <h3>Track 4: Architectural Isolation</h3>
+          <p>Detects circular imports via Tarjan Strongly Connected Components (SCC), enforces layer boundaries, and blocks God classes.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Quick Start</h2>
+      <pre>git clone https://github.com
+cd elliott
+python -m elliott.cli audit . --reveal
+
+[Track 1: Python Data Model &amp; Type Contracts]     -&gt; <span class="pass">PASS</span>
+[Track 2: Standard Library, Secrets &amp; Taint]      -&gt; <span class="pass">PASS</span>
+[Track 3: Algorithmic Complexity &amp; Time Budget]   -&gt; <span class="pass">PASS</span>
+[Track 4: Classic Patterns &amp; Layer Isolation]     -&gt; <span class="pass">PASS</span></pre>
+    </section>
+
+    <footer>
+      <span>Copyright &copy; 2026 Ahmad Salman Issa</span>
+      <span>Licensed under the MIT License</span>
+    </footer>
+  </div>
+</body>
+</html>
