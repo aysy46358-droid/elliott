@@ -1,142 +1,160 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ELLIOTT — Deterministic Python Static &amp; Dynamic Auditor</title>
-  <style>
-    :root {
-      --bg: #0d1117;
-      --surface: #161b22;
-      --border: #30363d;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --accent: #58a6ff;
-      --green: #3fb950;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      padding: 2rem 1rem;
-    }
-    .container { max-width: 920px; margin: 0 auto; }
-    header {
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 1.5rem;
-      margin-bottom: 2rem;
-    }
-    .badge {
-      display: inline-block;
-      font-family: monospace;
-      font-size: 0.85rem;
-      color: var(--green);
-      border: 1px solid var(--green);
-      padding: 0.15rem 0.6rem;
-      border-radius: 4px;
-      margin-bottom: 0.75rem;
-    }
-    h1 { font-size: 2.25rem; letter-spacing: 1px; margin-bottom: 0.5rem; }
-    .subtitle { color: var(--muted); font-size: 1.05rem; }
-    .actions { margin-top: 1.25rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
-    .btn {
-      text-decoration: none;
-      padding: 0.55rem 1rem;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 0.92rem;
-      border: 1px solid var(--border);
-      color: var(--text);
-      background: var(--surface);
-    }
-    .btn-primary { background: #238636; border-color: #2ea043; color: #ffffff; }
-    section { margin-bottom: 2.25rem; }
-    h2 { font-size: 1.3rem; margin-bottom: 0.85rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 1.1rem;
-    }
-    .card h3 { font-size: 1rem; color: var(--accent); margin-bottom: 0.4rem; }
-    .card p { font-size: 0.9rem; color: var(--muted); }
-    pre {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 1rem;
-      overflow-x: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.88rem;
-      color: var(--text);
-    }
-    .pass { color: var(--green); font-weight: bold; }
-    footer {
-      border-top: 1px solid var(--border);
-      padding-top: 1.25rem;
-      color: var(--muted);
-      font-size: 0.88rem;
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-  </style>
+  <title>ELLIOTT — أداة تدقيق وفحص بايثون الحتمية | Ahmad Salman Issa</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="badge">ZERO EXTERNAL DEPENDENCIES · PYTHON 3.11+ · MIT LICENSE</div>
-      <h1>ELLIOTT</h1>
-      <p class="subtitle">Deterministic Static Analysis, Cross-File Taint Tracking, Async Fuzzing, and AST Mutation Engine for Python Repositories.</p>
-      <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/aysy46358-droid/elliott/releases/download/v1.0.0/elliott-0.0.0-py3-none-any.whl">Download Wheel (.whl)</a>
-        <a class="btn" href="https://github.com/aysy46358-droid/elliott/releases/tag/v1.0.0">Release v1.0.0 &amp; Source</a>
-        <a class="btn" href="https://github.com/aysy46358-droid/elliott">View Source on GitHub</a>
+  <nav class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">ELLIOTT v1.0.0</a>
+      <div class="nav-links">
+        <a href="#install" data-ar="التنزيل والتثبيت" data-en="Download & Install">التنزيل والتثبيت</a>
+        <a href="#features" data-ar="القدرات" data-en="Capabilities">القدرات</a>
+        <a href="#commands" data-ar="دليل الأوامر" data-en="CLI Guide">دليل الأوامر</a>
+        <a href="#privacy" data-ar="الأمان والخصوصية" data-en="Security & Privacy">الأمان والخصوصية</a>
+        <a href="#license" data-ar="الحقوق الفكرية" data-en="IP & License">الحقوق الفكرية</a>
       </div>
-    </header>
+      <div class="controls">
+        <button class="ctrl-btn" id="lang-toggle" onclick="toggleLang()">English</button>
+        <button class="ctrl-btn" id="theme-toggle" onclick="toggleTheme()">الوضع الداكن</button>
+      </div>
+    </div>
+  </nav>
 
-    <section>
-      <h2>Four-Track Verification Architecture</h2>
+  <main class="container" id="top">
+    <div class="hero">
+      <span class="pill" data-ar="بايثون 3.11+ · بدون أي مكتبات خارجية · مفتوح المصدر (MIT)" data-en="Python 3.11+ · Zero External Dependencies · MIT Open Source">بايثون 3.11+ · بدون أي مكتبات خارجية · مفتوح المصدر (MIT)</span>
+      <h1>ELLIOTT</h1>
+      <p class="lead" data-ar="أداة سطر أوامر عملية لفحص مشاريع بايثون، تتبع تدفق البيانات غير الموثوقة عبر الملفات، كشف الأسرار المكشوفة، واختبار الدوال تلقائياً دون الحاجة لأي حزم خارجية أو اتصال بالإنترنت." data-en="A practical command-line tool to audit Python codebases, trace untrusted data across files, detect exposed secrets, and test functions automatically without external libraries or internet access.">أداة سطر أوامر عملية لفحص مشاريع بايثون، تتبع تدفق البيانات غير الموثوقة عبر الملفات، كشف الأسرار المكشوفة، واختبار الدوال تلقائياً دون الحاجة لأي حزم خارجية أو اتصال بالإنترنت.</p>
+      <div class="btn-row">
+        <a class="btn btn-download" id="link-whl" href="#" data-ar="⬇ تنزيل حزمة التثبيت (Wheel .whl)" data-en="⬇ Download Installer Package (.whl)">⬇ تنزيل حزمة التثبيت (Wheel .whl)</a>
+        <a class="btn btn-download" id="link-rel" href="#" data-ar="⬇ صفحة الإصدار الرسمي v1.0.0" data-en="⬇ Official Release v1.0.0 & Source">⬇ صفحة الإصدار الرسمي v1.0.0</a>
+        <a class="btn btn-catalog" id="link-readme" href="#" data-ar="📖 الكتالوج التقني الكامل (README)" data-en="📖 Full Technical Catalog (README)">📖 الكتالوج التقني الكامل (README)</a>
+        <a class="btn" id="link-repo" href="#" data-ar="💻 مستودع الكود على GitHub" data-en="💻 Source Code on GitHub">💻 مستودع الكود على GitHub</a>
+      </div>
+    </div>
+
+    <section id="install">
+      <h2 data-ar="1. التنزيل والتشغيل السريع (مع زر النسخ)" data-en="1. Download & Quick Start (One-Click Copy)">1. التنزيل والتشغيل السريع (مع زر النسخ)</h2>
+      <div class="cmd-box">
+        <div class="cmd-header">
+          <span>Option A: Install Pre-Built Wheel Package (Desktop / Laptop: Windows, macOS, Linux)</span>
+          <button class="copy-btn" onclick="copyCmd(this, 'cmd1')">Copy</button>
+        </div>
+        <pre id="cmd1">pip install elliott-0.0.0-py3-none-any.whl
+elliott audit . --reveal</pre>
+      </div>
+      <div class="cmd-box">
+        <div class="cmd-header">
+          <span>Option B: Run Directly From Source (Android Termux / Offline Environments)</span>
+          <button class="copy-btn" onclick="copyCmd(this, 'cmd2')">Copy</button>
+        </div>
+        <pre id="cmd2">python3 -m elliott.cli audit . --reveal</pre>
+      </div>
+    </section>
+    <section id="features">
+      <h2 data-ar="2. ماذا تفحص الأداة فعلياً؟" data-en="2. What Does ELLIOTT Actually Verify?">2. ماذا تفحص الأداة فعلياً؟</h2>
       <div class="grid">
         <div class="card">
-          <h3>Track 1: Python Data Model</h3>
-          <p>Single-pass AST visitor verifying dunder contracts (__eq__, __hash__), type hints, and mutable default arguments.</p>
+          <h3 data-ar="سلامة البيانات والأنواع (Track 1)" data-en="Data Model & Contracts (Track 1)">سلامة البيانات والأنواع (Track 1)</h3>
+          <p data-ar="يكشف الوسائط الافتراضية القابلة للتعديل مثل القوائم الفارغة داخل الدوال، ويتحقق من تطابق دوال المقارنة والتجزئة في الكلاسات." data-en="Flags mutable default arguments in functions and verifies __eq__ / __hash__ contracts in Python classes.">يكشف الوسائط الافتراضية القابلة للتعديل مثل القوائم الفارغة داخل الدوال، ويتحقق من تطابق دوال المقارنة والتجزئة في الكلاسات.</p>
         </div>
         <div class="card">
-          <h3>Track 2: Taint &amp; Artifact Safety</h3>
-          <p>Cross-file call-graph taint propagation from untrusted sources to SQL/Shell sinks, dead-code detection, and entropy auditing.</p>
+          <h3 data-ar="تتبع الثغرات والأسرار (Track 2)" data-en="Taint & Secret Safety (Track 2)">تتبع الثغرات والأسرار (Track 2)</h3>
+          <p data-ar="يتتبع النصوص القادمة من المستخدم عبر الملفات نحو أوامر قواعد البيانات والنظام، ويكشف المفاتيح والملفات الحساسة غير المحمية." data-en="Traces untrusted strings across project files into SQL/Shell sinks and detects exposed secrets or unignored .env/.db files.">يتتبع النصوص القادمة من المستخدم عبر الملفات نحو أوامر قواعد البيانات والنظام، ويكشف المفاتيح والملفات الحساسة غير المحمية.</p>
         </div>
         <div class="card">
-          <h3>Track 3: Algorithmic Complexity</h3>
-          <p>Enforces bounded McCabe Cyclomatic Complexity (CC &le; 14) with hardware-calibrated execution budgets.</p>
+          <h3 data-ar="ضبط التعقيد البرمجي (Track 3)" data-en="Bounded Complexity (Track 3)">ضبط التعقيد البرمجي (Track 3)</h3>
+          <p data-ar="يقيس التعقيد الدوري (McCabe CC <= 14) لكل دالة وينبّه عند تضخم التشعبات لتسهيل الصيانة ومنع الأخطاء." data-en="Measures McCabe Cyclomatic Complexity (CC <= 14) per function and flags overly branched logic for maintainability.">يقيس التعقيد الدوري (McCabe CC <= 14) لكل دالة وينبّه عند تضخم التشعبات لتسهيل الصيانة ومنع الأخطاء.</p>
         </div>
         <div class="card">
-          <h3>Track 4: Architectural Isolation</h3>
-          <p>Detects circular imports via Tarjan Strongly Connected Components (SCC), enforces layer boundaries, and blocks God classes.</p>
+          <h3 data-ar="عزل الطبقات والاعتماديات (Track 4)" data-en="Layer Isolation & Cycles (Track 4)">عزل الطبقات والاعتماديات (Track 4)</h3>
+          <p data-ar="يكشف الاستيراد الدائري بين الملفات (Tarjan SCC)، ويمنع اتصال واجهات المستخدم بقاعدة البيانات مباشرة دون طبقة الخدمات." data-en="Detects circular imports using Tarjan SCC and prevents UI handlers from bypassing the service layer to touch databases.">يكشف الاستيراد الدائري بين الملفات (Tarjan SCC)، ويمنع اتصال واجهات المستخدم بقاعدة البيانات مباشرة دون طبقة الخدمات.</p>
         </div>
       </div>
     </section>
 
-    <section>
-      <h2>Quick Start</h2>
-      <pre>git clone https://github.com
-cd elliott
-python -m elliott.cli audit . --reveal
+    <section id="commands">
+      <h2 data-ar="3. دليل الأوامر التشغيلية الكامل" data-en="3. Complete CLI Commands Guide">3. دليل الأوامر التشغيلية الكامل</h2>
+      <table>
+        <thead>
+          <tr>
+            <th data-ar="الأمر" data-en="Command">الأمر</th>
+            <th data-ar="الوظيفة" data-en="Purpose">الوظيفة</th>
+            <th data-ar="نسخ" data-en="Copy">نسخ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code class="inline" id="c-audit">elliott audit . --reveal</code></td>
+            <td data-ar="تشغيل التدقيق الكامل للمسارات الأربعة مع إظهار أرقام الأسطر والإصلاحات." data-en="Run all 4 verification tracks with exact line numbers and remediation steps.">تشغيل التدقيق الكامل للمسارات الأربعة مع إظهار أرقام الأسطر والإصلاحات.</td>
+            <td><button class="copy-btn" onclick="copyCmd(this, 'c-audit')">Copy</button></td>
+          </tr>
+          <tr>
+            <td><code class="inline" id="c-fuzz">elliott fuzz services/</code></td>
+            <td data-ar="اختبار الدوال بمدخلات حدية وعشوائية لكشف الانهيارات المخفية." data-en="Inject boundary & adversarial inputs into functions to uncover hidden crashes.">اختبار الدوال بمدخلات حدية وعشوائية لكشف الانهيارات المخفية.</td>
+            <td><button class="copy-btn" onclick="copyCmd(this, 'c-fuzz')">Copy</button></td>
+          </tr>
+          <tr>
+            <td><code class="inline" id="c-mutate">elliott mutate services/ --limit 5</code></td>
+            <td data-ar="حقن طفرات برمجية في نسخة معزولة للتأكد من أن اختباراتك تكتشف الأخطاء فعلاً." data-en="Inject sandboxed AST mutations to verify that your test suite actually catches bugs.">حقن طفرات برمجية في نسخة معزولة للتأكد من أن اختباراتك تكتشف الأخطاء فعلاً.</td>
+            <td><button class="copy-btn" onclick="copyCmd(this, 'c-mutate')">Copy</button></td>
+          </tr>
+          <tr>
+            <td><code class="inline" id="c-secrets">elliott secrets .</code></td>
+            <td data-ar="فحص المشروع بحثاً عن مفاتيح API أو ملفات .env و .db مكشوفة." data-en="Scan repository for high-entropy tokens and unignored .env / .db files.">فحص المشروع بحثاً عن مفاتيح API أو ملفات .env و .db مكشوفة.</td>
+            <td><button class="copy-btn" onclick="copyCmd(this, 'c-secrets')">Copy</button></td>
+          </tr>
+          <tr>
+            <td><code class="inline" id="c-tree">elliott tree .</code></td>
+            <td data-ar="عرض شجرة ملفات المشروع وأحجامها بشكل مرتب." data-en="Display clean repository file tree with exact byte sizes.">عرض شجرة ملفات المشروع وأحجامها بشكل مرتب.</td>
+            <td><button class="copy-btn" onclick="copyCmd(this, 'c-tree')">Copy</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
 
-[Track 1: Python Data Model &amp; Type Contracts]     -&gt; <span class="pass">PASS</span>
-[Track 2: Standard Library, Secrets &amp; Taint]      -&gt; <span class="pass">PASS</span>
-[Track 3: Algorithmic Complexity &amp; Time Budget]   -&gt; <span class="pass">PASS</span>
-[Track 4: Classic Patterns &amp; Layer Isolation]     -&gt; <span class="pass">PASS</span></pre>
+    <section id="privacy">
+      <h2 data-ar="4. الأمان، الخصوصية، وحماية بيانات المستخدم" data-en="4. Security, Privacy & User Data Protection">4. الأمان، الخصوصية، وحماية بيانات المستخدم</h2>
+      <div class="grid">
+        <div class="card">
+          <h3 data-ar="عمل محلي 100% بدون اتصال خارجي" data-en="100% Local Execution (Zero Telemetry)">عمل محلي 100% بدون اتصال خارجي</h3>
+          <p data-ar="تعمل أداة ELLIOTT بالكامل على جهازك؛ لا ترسل أي سطر كود، ولا أسماء ملفات، ولا تقارير تدقيق إلى أي خادم خارجي." data-en="ELLIOTT runs strictly on your local machine. Zero source code, file paths, or audit reports are ever transmitted externally.">تعمل أداة ELLIOTT بالكامل على جهازك؛ لا ترسل أي سطر كود، ولا أسماء ملفات، ولا تقارير تدقيق إلى أي خادم خارجي.</p>
+        </div>
+        <div class="card">
+          <h3 data-ar="عزل كامل وحماية من التلف" data-en="Sandboxed Execution & Read-Only Audits">عزل كامل وحماية من التلف</h3>
+          <p data-ar="عمليات الفحص الساكن للقراءة فقط، واختبار الطفرات يتم في مجلد مؤقت معزول يحذفه النظام تلقائياً فور الانتهاء." data-en="Static audits are strictly read-only, and mutation testing operates on an isolated temporary copy deleted automatically afterward.">عمليات الفحص الساكن للقراءة فقط، واختبار الطفرات يتم في مجلد مؤقت معزول يحذفه النظام تلقائياً فور الانتهاء.</p>
+        </div>
+        <div class="card">
+          <h3 data-ar="الاستخدام المصرح به فقط" data-en="Authorized Auditing Only">الاستخدام المصرح به فقط</h3>
+          <p data-ar="الأداة مصممة لتدقيق واختبار البرمجيات التي تملكها أو لديك إذن صريح بفحصها، ولا تُستخدم ضد أي شبكات خارجية." data-en="Engineered exclusively for verifying codebases you own or have explicit permission to audit.">الأداة مصممة لتدقيق واختبار البرمجيات التي تملكها أو لديك إذن صريح بفحصها، ولا تُستخدم ضد أي شبكات خارجية.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="license">
+      <h2 data-ar="5. الحقوق الملكية والفكرية والرخصة" data-en="5. Intellectual Property & MIT License">5. الحقوق الملكية والفكرية والرخصة</h2>
+      <div class="card">
+        <p data-ar="جميع حقوق الملكية الفكرية والتطوير البرمجي لأداة ELLIOTT محفوظة للمطور والمهندس المعماري للبرمجيات: Ahmad Salman Issa (2026). المشروع مرخّص للعموم بموجب رخصة MIT المفتوحة المصدر." data-en="All intellectual property and authorship rights for ELLIOTT belong to Software Architect & Developer Ahmad Salman Issa (2026). Licensed under the open-source MIT License.">جميع حقوق الملكية الفكرية والتطوير البرمجي لأداة ELLIOTT محفوظة للمطور والمهندس المعماري للبرمجيات: <strong>Ahmad Salman Issa (2026)</strong>. المشروع مرخّص للعموم بموجب رخصة MIT المفتوحة المصدر.</p>
+        <div class="btn-row" style="margin-top: 1rem;">
+          <a class="btn btn-catalog" id="link-license" href="#" data-ar="📜 عرض نص رخصة MIT القانوني" data-en="📜 View Official MIT License">📜 عرض نص رخصة MIT القانوني</a>
+          <a class="btn" id="link-readme-2" href="#" data-ar="📚 الانتقال إلى الدليل الكامل (README)" data-en="📚 Open Full Manual (README)">📚 الانتقال إلى الدليل الكامل (README)</a>
+        </div>
+      </div>
     </section>
 
     <footer>
-      <span>Copyright &copy; 2026 Ahmad Salman Issa</span>
-      <span>Licensed under the MIT License</span>
+      <span>Copyright &copy; 2026 <strong>Ahmad Salman Issa</strong> — All Rights Reserved under MIT License.</span>
+      <div>
+        <a id="link-repo-2" href="#">GitHub Repository</a> &nbsp;|&nbsp;
+        <a id="link-rel-2" href="#">Releases (v1.0.0)</a> &nbsp;|&nbsp;
+        <a id="link-readme-3" href="#">Catalog</a>
+      </div>
     </footer>
-  </div>
+  </main>
+  <script src="app.js"></script>
 </body>
 </html>
