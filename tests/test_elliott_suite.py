@@ -104,3 +104,25 @@ class TestElliottAuditAndMutationEngine(unittest.TestCase):
             self.assertEqual(elliott_main(["inspect", str(sample)]), 0)
             self.assertEqual(elliott_main(["profile", str(sample), "add", "2", "3"]), 0)
             self.assertEqual(elliott_main(["mutate", str(proj)]), 0)
+
+    def test_explorer_tree_lines_imports_secrets_and_layer_remediation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            (proj / "handlers").mkdir()
+            (proj / ".env").write_text("SECRET_KEY=123456\n", encoding="utf-8")
+            bad_ui = proj / "handlers" / "ui.py"
+            methods = "\n".join(f"    def m_{i}(self):\n        return {i}" for i in range(13))
+            bad_ui.write_text(f"import sqlite3\nclass Giant:\n{methods}\n", encoding="utf-8")
+
+            self.assertEqual(elliott_main(["tree", str(proj)]), 0)
+            self.assertEqual(elliott_main(["lines", str(bad_ui)]), 0)
+            self.assertEqual(elliott_main(["imports", str(proj)]), 0)
+            self.assertEqual(elliott_main(["secrets", str(proj)]), 1)
+            self.assertEqual(elliott_main(["audit", str(proj), "--reveal"]), 1)
+
+            empty_proj = proj / "empty_pkg"
+            empty_proj.mkdir()
+            (empty_proj / "only_pass.py").write_text("def noop():\n    pass\n", encoding="utf-8")
+            zero_mut = run_mutation_suite(empty_proj, ["only_pass.py"])
+            self.assertFalse(zero_mut.passed)
+            self.assertEqual(zero_mut.score_pct, 0.0)

@@ -21,6 +21,7 @@ class MutationReport:
     killed: int
     survived: int
     score_pct: float
+    passed: bool
     survived_details: list[MutantResult]
 
 
@@ -46,8 +47,8 @@ class _SingleSiteMutator(ast.NodeTransformer):
             op_type = type(op)
             if op_type in swap_map:
                 if self.current_index == self.target_index:
-                    replacement, desc = swap_map[op_type]
-                    new_ops.append(replacement)
+                    rep, desc = swap_map[op_type]
+                    new_ops.append(rep)
                     self.applied_desc = desc
                     self.applied_line = getattr(node, "lineno", 0)
                 else:
@@ -56,6 +57,23 @@ class _SingleSiteMutator(ast.NodeTransformer):
             else:
                 new_ops.append(op)
         node.ops = new_ops
+        return node
+
+    def visit_BinOp(self, node: ast.BinOp) -> ast.AST:
+        self.generic_visit(node)
+        op_map: dict[type[ast.operator], tuple[ast.operator, str]] = {
+            ast.Add: (ast.Sub(), "+ -> -"),
+            ast.Sub: (ast.Add(), "- -> +"),
+            ast.Mult: (ast.Div(), "* -> /"),
+        }
+        op_type = type(node.op)
+        if op_type in op_map:
+            if self.current_index == self.target_index:
+                rep, desc = op_map[op_type]
+                node.op = rep
+                self.applied_desc = desc
+                self.applied_line = getattr(node, "lineno", 0)
+            self.current_index += 1
         return node
 
     def visit_Constant(self, node: ast.Constant) -> ast.AST:
@@ -111,13 +129,7 @@ def run_mutation_suite(
             for line_no, desc, mutated_code in variants:
                 target_file.write_text(mutated_code, encoding="utf-8")
                 try:
-                    proc = subprocess.run(
-                        cmd,
-                        cwd=sandbox,
-                        capture_output=True,
-                        timeout=timeout_sec,
-                        check=False,
-                    )
+                    proc = subprocess.run(cmd, cwd=sandbox, capture_output=True, timeout=timeout_sec, check=False)
                     killed = proc.returncode != 0
                 except subprocess.TimeoutExpired:
                     killed = True
@@ -127,11 +139,7 @@ def run_mutation_suite(
     total = len(results)
     killed_count = sum(1 for r in results if r.killed)
     survived_list = [r for r in results if not r.killed]
-    score = round((killed_count / total) * 100.0, 2) if total else 100.0
-    return MutationReport(
-        total_mutants=total,
-        killed=killed_count,
-        survived=len(survived_list),
-        score_pct=score,
-        survived_details=survived_list,
-    )
+    if total == 0:
+        return MutationReport(0, 0, 0, 0.0, False, [])
+    score = round((killed_count / total) * 100.0, 2)
+    return MutationReport(total, killed_count, len(survived_list), score, len(survived_list) == 0, survived_list)

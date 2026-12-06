@@ -3,11 +3,12 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from elliott.explorer import scan_secrets_and_entropy
+
 FORBIDDEN_MOCKS = frozenset({"unittest.mock", "mock", "pytest_mock"})
-DECISION_NODES = (
-    ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler,
-    ast.With, ast.AsyncWith, ast.IfExp, ast.BoolOp, ast.comprehension,
-)
+UNSAFE_STDLIB = frozenset({"pickle", "cPickle", "marshal", "shelve"})
+UI_LAYER_DIRS = frozenset({"handlers", "views", "keyboards", "webapp"})
+DECISION_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.With, ast.AsyncWith, ast.IfExp, ast.BoolOp, ast.comprehension)
 
 
 @dataclass(frozen=True)
@@ -21,108 +22,110 @@ class TrackVerdict:
     time_budget_ms: float
     blind_mode: bool
     violations: list[str]
+    remediation_steps: list[str]
 
 
-def _iter_py_files(root: Path) -> list[Path]:
+def _py_files(root: Path) -> list[Path]:
     ignored = {".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", "data", "build", "dist"}
-    return sorted(
-        p for p in root.rglob("*.py")
-        if not any(part in ignored or part.endswith(".egg-info") for part in p.relative_to(root).parts)
-    )
+    return sorted(p for p in root.rglob("*.py") if not any(part in ignored or part.endswith(".egg-info") for part in p.relative_to(root).parts))
 
 
-def _calc_cc(node: ast.AST) -> int:
-    return 1 + sum(
-        (len(sub.values) - 1 if isinstance(sub, ast.BoolOp) else 1)
-        for sub in ast.walk(node)
-        if isinstance(sub, DECISION_NODES)
-    )
+def _check_class_eq_hash(node: ast.ClassDef, rel: Path) -> str | None:
+    methods = {n.name for n in node.body if isinstance(n, ast.FunctionDef)}
+    if "__eq__" not in methods or "__hash__" in methods:
+        return None
+    for d in node.decorator_list:
+        if isinstance(d, ast.Call) and getattr(d.func, "id", "") == "dataclass" and any(kw.arg == "frozen" and getattr(kw.value, "value", False) is True for kw in d.keywords):
+            return None
+    return f"{rel}:{node.lineno} Class '{node.name}' defines __eq__ without __hash__"
 
 
-def _check_class_data_model(cls_node: ast.ClassDef, rel: Path) -> list[str]:
+def _scan_data_model_tree(tree: ast.AST, rel: Path) -> list[str]:
     issues: list[str] = []
-    methods = {n.name for n in cls_node.body if isinstance(n, ast.FunctionDef)}
-    if "__eq__" in methods and "__hash__" not in methods:
-        is_frozen_dc = any(
-            isinstance(d, ast.Call) and getattr(d.func, "id", "") == "dataclass"
-            and any(kw.arg == "frozen" and getattr(kw.value, "value", False) is True for kw in d.keywords)
-            for d in cls_node.decorator_list
-        )
-        if not is_frozen_dc:
-            issues.append(f"{rel}:{cls_node.lineno} Class '{cls_node.name}' defines __eq__ without __hash__ (Data Model contract)")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and any(isinstance(d, (ast.List, ast.Dict, ast.Set)) for d in node.args.defaults):
+            issues.append(f"{rel}:{node.lineno} Mutable default arg in '{node.name}'")
+        elif isinstance(node, ast.ClassDef) and (msg := _check_class_eq_hash(node, rel)):
+            issues.append(msg)
     return issues
 
 
 def run_track_1_data_model(root: Path, budget_ms: float = 1500.0, blind: bool = True) -> TrackVerdict:
-    t0 = time.perf_counter_ns()
-    violations: list[str] = []
-    for f in _iter_py_files(root):
+    t0, violations = time.perf_counter_ns(), []
+    for f in _py_files(root):
         rel = f.relative_to(root)
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
+            violations.extend(_scan_data_model_tree(tree, rel))
         except SyntaxError as exc:
             violations.append(f"{rel}:{exc.lineno} SyntaxError: {exc.msg}")
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.FunctionDef) and any(
-                isinstance(d, (ast.List, ast.Dict, ast.Set)) for d in node.args.defaults
-            ):
-                violations.append(f"{rel}:{node.lineno} Mutable default arg in '{node.name}'")
-            elif isinstance(node, ast.ClassDef):
-                violations.extend(_check_class_data_model(node, rel))
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)
     if elapsed > budget_ms:
         violations.append(f"Time budget exceeded: {elapsed}ms > {budget_ms}ms")
-    return TrackVerdict(1, "Python Data Model & Terminology Contracts", "Verify AST, dunder contracts (__eq__/__hash__), & immutable defaults.", "AST Single-Pass Visitor O(N)", not violations, elapsed, budget_ms, blind, violations)
+    fixes = ["Use `None` instead of mutable defaults and define `__hash__` or `@dataclass(frozen=True)` with `__eq__`."] if violations else []
+    return TrackVerdict(1, "Python Data Model & Type Contracts", "Verify AST, dunder contracts (__eq__/__hash__), & immutable defaults.", "AST Single-Pass Visitor O(N)", not violations, elapsed, budget_ms, blind, violations, fixes)
+
+
+def _scan_unsafe_call(node: ast.Call, rel: Path) -> str | None:
+    if isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec"}:
+        return f"{rel}:{node.lineno} Unsafe dynamic call '{node.func.id}'"
+    if any(kw.arg == "shell" and getattr(kw.value, "value", False) is True for kw in node.keywords):
+        return f"{rel}:{node.lineno} Unsafe subprocess 'shell=True'"
+    return None
+
+
+def _scan_unsafe(node: ast.AST, rel: Path) -> str | None:
+    if isinstance(node, ast.ExceptHandler) and len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
+        return f"{rel}:{node.lineno} Silent failure (except: pass)"
+    if isinstance(node, ast.Import) and any(a.name in UNSAFE_STDLIB for a in node.names):
+        return f"{rel}:{node.lineno} Unsafe stdlib module"
+    if isinstance(node, ast.ImportFrom) and node.module in UNSAFE_STDLIB:
+        return f"{rel}:{node.lineno} Unsafe stdlib module '{node.module}'"
+    if isinstance(node, ast.Call):
+        return _scan_unsafe_call(node, rel)
+    return None
 
 
 def run_track_2_stdlib_purity(root: Path, budget_ms: float = 1500.0, blind: bool = True) -> TrackVerdict:
-    t0 = time.perf_counter_ns()
-    violations: list[str] = []
-    for f in _iter_py_files(root):
-        if "tests" in f.parts:
+    t0, violations = time.perf_counter_ns(), scan_secrets_and_entropy(root)
+    for f in _py_files(root):
+        rel = f.relative_to(root)
+        if "tests" in rel.parts:
             continue
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
+            violations.extend(issue for node in ast.walk(tree) if (issue := _scan_unsafe(node, rel)))
         except SyntaxError:
             continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
-                violations.append(f"{f.relative_to(root)}:{node.lineno} Silent failure (except: pass)")
-            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec"}:
-                violations.append(f"{f.relative_to(root)}:{node.lineno} Unsafe dynamic call '{node.func.id}'")
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)
     if elapsed > budget_ms:
         violations.append(f"Time budget exceeded: {elapsed}ms > {budget_ms}ms")
-    return TrackVerdict(2, "Standard Library & Execution Safety", "Block silent except:pass and unsafe eval/exec calls.", "AST Control-Flow Audit O(N)", not violations, elapsed, budget_ms, blind, violations)
+    fixes = ["Move secrets to `.env`, replace `pickle`/`eval` with `json`, and log exceptions explicitly."] if violations else []
+    return TrackVerdict(2, "Standard Library, Secrets & Safety", "Isolate secrets, block pickle/eval/shell=True & silent except.", "Shannon Entropy + AST Safety Audit O(N)", not violations, elapsed, budget_ms, blind, violations, fixes)
 
 
 def run_track_3_complexity(root: Path, max_cc: int = 14, budget_ms: float = 2000.0, blind: bool = True) -> TrackVerdict:
-    t0 = time.perf_counter_ns()
-    violations: list[str] = []
-    for f in _iter_py_files(root):
+    t0, violations = time.perf_counter_ns(), []
+    for f in _py_files(root):
+        rel = f.relative_to(root)
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
         except SyntaxError:
             continue
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                cc = _calc_cc(node)
+                cc = 1 + sum((len(s.values) - 1 if isinstance(s, ast.BoolOp) else 1) for s in ast.walk(node) if isinstance(s, DECISION_NODES))
                 if cc > max_cc:
-                    violations.append(f"{f.relative_to(root)}:{node.lineno} '{node.name}' CC={cc} > {max_cc}")
+                    violations.append(f"{rel}:{node.lineno} '{node.name}' CC={cc} > {max_cc}")
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)
     if elapsed > budget_ms:
         violations.append(f"Time budget exceeded: {elapsed}ms > {budget_ms}ms")
-    return TrackVerdict(3, "Algorithmic Complexity & Time Budget", f"Bound McCabe CC <= {max_cc} within strict time budget.", "McCabe Control-Flow Counting O(N)", not violations, elapsed, budget_ms, blind, violations)
+    fixes = [f"Split functions with CC > {max_cc} into focused single-responsibility helpers."] if violations else []
+    return TrackVerdict(3, "Algorithmic Complexity & Time Budget", f"Bound McCabe CC <= {max_cc} within strict time budget.", "McCabe Branch Counting O(N)", not violations, elapsed, budget_ms, blind, violations, fixes)
 
 
-def _detect_import_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
-    idx = 0
-    indices: dict[str, int] = {}
-    lowlink: dict[str, int] = {}
-    stack: list[str] = []
-    on_stack: set[str] = set()
-    cycles: list[list[str]] = []
+def _detect_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
+    idx, indices, lowlink, stack, on_stack, cycles = 0, {}, {}, [], set(), []
 
     def visit(v: str) -> None:
         nonlocal idx
@@ -153,40 +156,51 @@ def _detect_import_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
     return cycles
 
 
+def _check_import_target(name: str, ln: int, rel: Path, in_ui: bool) -> list[str]:
+    issues: list[str] = []
+    if name in FORBIDDEN_MOCKS:
+        issues.append(f"{rel}:{ln} Forbidden mock '{name}'")
+    if in_ui and (name == "sqlite3" or name.startswith("repositories")):
+        issues.append(f"{rel}:{ln} Layer breach: UI imports '{name}' directly")
+    return issues
+
+
+def _audit_arch(tree: ast.AST, rel: Path, mod: str, graph: dict[str, set[str]]) -> list[str]:
+    issues: list[str] = []
+    in_ui = bool(rel.parts and rel.parts[0] in UI_LAYER_DIRS)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            pub = [n for n in node.body if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")]
+            if len(pub) > 12:
+                issues.append(f"{rel}:{node.lineno} God Class '{node.name}' ({len(pub)} public methods > 12)")
+        elif isinstance(node, ast.Import):
+            for a in node.names:
+                issues.extend(_check_import_target(a.name, node.lineno, rel, in_ui))
+                graph[mod].add(a.name)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            issues.extend(_check_import_target(node.module, node.lineno, rel, in_ui))
+            graph[mod].add(node.module)
+    return issues
+
+
 def run_track_4_patterns_and_zero_mock(root: Path, budget_ms: float = 2000.0, blind: bool = True) -> TrackVerdict:
-    t0 = time.perf_counter_ns()
-    violations: list[str] = []
-    dep_graph: dict[str, set[str]] = {}
-    for f in _iter_py_files(root):
+    t0, violations, graph = time.perf_counter_ns(), [], {}
+    for f in _py_files(root):
         rel = f.relative_to(root)
-        mod_name = ".".join(rel.with_suffix("").parts)
-        dep_graph.setdefault(mod_name, set())
+        mod = ".".join(rel.with_suffix("").parts)
+        graph.setdefault(mod, set())
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
+            violations.extend(_audit_arch(tree, rel, mod, graph))
         except SyntaxError:
             continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for a in node.names:
-                    if a.name in FORBIDDEN_MOCKS:
-                        violations.append(f"{rel}:{node.lineno} Forbidden mock '{a.name}'")
-                    dep_graph[mod_name].add(a.name)
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                if node.module in FORBIDDEN_MOCKS:
-                    violations.append(f"{rel}:{node.lineno} Forbidden mock '{node.module}'")
-                dep_graph[mod_name].add(node.module)
-    for cycle in _detect_import_cycles(dep_graph):
-        violations.append(f"Circular dependency cycle detected: {' <-> '.join(cycle)}")
+    violations.extend(f"Circular import cycle: {' <-> '.join(c)}" for c in _detect_cycles(graph))
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)
     if elapsed > budget_ms:
         violations.append(f"Time budget exceeded: {elapsed}ms > {budget_ms}ms")
-    return TrackVerdict(4, "Classic Patterns, Cycles & Zero-Mock", "Enforce acyclic architecture (Tarjan SCC) & zero mocks.", "Tarjan Strongly Connected Components O(V+E)", not violations, elapsed, budget_ms, blind, violations)
+    fixes = ["Route UI data access through `services/` (Repository Pattern), split God Classes (>12 methods), and break import cycles."] if violations else []
+    return TrackVerdict(4, "Classic Patterns, Layer Isolation & Zero-Mock", "Enforce Repository Pattern, SRP (no God Classes), Tarjan SCC & Zero-Mock.", "Tarjan SCC + Layered Graph Audit O(V+E)", not violations, elapsed, budget_ms, blind, violations, fixes)
 
 
 def run_all_tracks(root: Path, blind: bool = True) -> list[TrackVerdict]:
-    return [
-        run_track_1_data_model(root, blind=blind),
-        run_track_2_stdlib_purity(root, blind=blind),
-        run_track_3_complexity(root, blind=blind),
-        run_track_4_patterns_and_zero_mock(root, blind=blind),
-    ]
+    return [run_track_1_data_model(root, blind=blind), run_track_2_stdlib_purity(root, blind=blind), run_track_3_complexity(root, blind=blind), run_track_4_patterns_and_zero_mock(root, blind=blind)]
