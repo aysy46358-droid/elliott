@@ -99,8 +99,8 @@ def generate_mutated_variants(source_code: str, max_variants: int = 12) -> list[
 
 def discover_test_command(sandbox: Path) -> list[str]:
     if importlib.util.find_spec("pytest") is not None:
-        return [sys.executable, "-m", "pytest", "--rootdir=.", "-q"]
-    test_dirs = [d.name for d in sandbox.iterdir() if d.is_dir() and d.name.lower().startswith("test")]
+        return [sys.executable, "-m", "pytest", "--rootdir=.", "--import-mode=importlib", "-q"]
+    test_dirs = [d.name for d in sandbox.iterdir() if d.is_dir() and "test" in d.name.lower()]
     if test_dirs:
         return [sys.executable, "-m", "unittest", "discover", "-s", test_dirs[0]]
     return [sys.executable, "-m", "unittest", "discover", "-s", ".", "-p", "test*.py"]
@@ -112,6 +112,12 @@ def run_mutation_suite(project_root: Path, target_rel_files: list[str], test_cmd
         sandbox = Path(tmpdir) / "sandbox"
         shutil.copytree(project_root, sandbox, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", "data"))
         cmd = test_cmd or discover_test_command(sandbox)
+        env = {**os.environ, "PYTHONPATH": str(sandbox)}
+        try:
+            if subprocess.run(cmd, cwd=sandbox, env=env, capture_output=True, timeout=timeout_sec, check=False).returncode != 0:
+                return MutationReport(0, 0, 0, 0.0, False, [])
+        except subprocess.TimeoutExpired:
+            return MutationReport(0, 0, 0, 0.0, False, [])
         for rel_path in target_rel_files:
             target_file = sandbox / rel_path
             if not target_file.exists():
@@ -120,7 +126,7 @@ def run_mutation_suite(project_root: Path, target_rel_files: list[str], test_cmd
             for ln, desc, mutated in generate_mutated_variants(orig, max_variants=10):
                 target_file.write_text(mutated, encoding="utf-8")
                 try:
-                    killed = subprocess.run(cmd, cwd=sandbox, env={**os.environ, "PYTHONPATH": str(sandbox)}, capture_output=True, timeout=timeout_sec, check=False).returncode != 0
+                    killed = subprocess.run(cmd, cwd=sandbox, env=env, capture_output=True, timeout=timeout_sec, check=False).returncode != 0
                 except subprocess.TimeoutExpired:
                     killed = True
                 results.append(MutantResult(rel_path, ln, desc, killed))
