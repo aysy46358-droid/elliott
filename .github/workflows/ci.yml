@@ -24,4 +24,4 @@ jobs:
       - name: Run ELLIOTT Test Suite
         run: PYTHONPATH=. python -m unittest discover -s tests -v
       - name: Run ELLIOTT Self-Audit
-        run: PYTHONPATH=. python -m elliott.cli audit . --reveal
+        run: PYTHONPATH=. python -m elliott.cli audit elliott --reveal
