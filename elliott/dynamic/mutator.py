@@ -1,5 +1,6 @@
 import ast
 import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -119,7 +120,7 @@ def run_mutation_suite(project_root: Path, target_rel_files: list[str], test_cmd
             for ln, desc, mutated in generate_mutated_variants(orig, max_variants=10):
                 target_file.write_text(mutated, encoding="utf-8")
                 try:
-                    killed = subprocess.run(cmd, cwd=sandbox, capture_output=True, timeout=timeout_sec, check=False).returncode != 0
+                    killed = subprocess.run(cmd, cwd=sandbox, env={**os.environ, "PYTHONPATH": str(sandbox)}, capture_output=True, timeout=timeout_sec, check=False).returncode != 0
                 except subprocess.TimeoutExpired:
                     killed = True
                 results.append(MutantResult(rel_path, ln, desc, killed))
