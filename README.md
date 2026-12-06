@@ -48,8 +48,12 @@ elliott/
 # Editable install (offline)
 pip install --no-build-isolation --no-deps -e /path/to/elliott
 
-# Direct execution without installation
+# Android / Termux & Minimal Environments (without setuptools):
+# Option A: Direct execution with zero installation
 PYTHONPATH=/path/to/elliott python3 -m elliott.cli audit /path/to/project --reveal
+
+# Option B: Create a direct CLI launcher inside your active venv
+printf "#!/usr/bin/env sh\nPYTHONPATH=/path/to/elliott exec python3 -m elliott.interfaces.cli \"\$@\"\n" > "$VIRTUAL_ENV/bin/elliott" && chmod +x "$VIRTUAL_ENV/bin/elliott"
 ```
 
 ---
