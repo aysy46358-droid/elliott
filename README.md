@@ -1,6 +1,6 @@
 # ELLIOTT — Autonomous Code Control, Cross-File Taint, Dynamic Fuzzing & 8-Class Mutation Engine
 
-**ELLIOTT** (`elliott`) is a standalone, pure-Python 3.11+ static analysis, runtime fuzzing, and AST mutation verification engine with **zero third-party runtime dependencies**. It works 100% offline across Android (Termux), Linux, macOS, Windows, and CI/CD pipelines.
+**Official Website & Download Portal:** https://github.io** (`elliott`) is a standalone, pure-Python 3.11+ static analysis, runtime fuzzing, and AST mutation verification engine with **zero third-party runtime dependencies**. It works 100% offline across Android (Termux), Linux, macOS, Windows, and CI/CD pipelines.
 
 ---
 
@@ -50,7 +50,11 @@ elliott/
 ## 3. Installation, Offline Usage & Repository Branch (`main`)
 All stable releases of ELLIOTT reside on the primary **`main`** branch.
 ```bash
-# Editable install (offline)
+# Option 1: Install Pre-Built Release Packages (Desktop / Laptop: Windows, macOS, Linux)
+# Download elliott-0.0.0-py3-none-any.whl (ready-to-install wheel) or elliott-0.0.0.tar.gz (source archive) from Releases:
+pip install elliott-0.0.0-py3-none-any.whl
+
+# Option 2: Editable install from source (offline)
 pip install --no-build-isolation --no-deps -e /path/to/elliott
 
 # Android / Termux & Minimal Environments (without setuptools):
