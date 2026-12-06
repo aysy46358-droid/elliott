@@ -99,7 +99,7 @@ def generate_mutated_variants(source_code: str, max_variants: int = 12) -> list[
 
 def discover_test_command(sandbox: Path) -> list[str]:
     if importlib.util.find_spec("pytest") is not None:
-        return [sys.executable, "-m", "pytest", "-q"]
+        return [sys.executable, "-m", "pytest", "--rootdir=.", "-q"]
     test_dirs = [d.name for d in sandbox.iterdir() if d.is_dir() and d.name.lower().startswith("test")]
     if test_dirs:
         return [sys.executable, "-m", "unittest", "discover", "-s", test_dirs[0]]
