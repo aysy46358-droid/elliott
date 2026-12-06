@@ -10,10 +10,10 @@ from elliott.dynamic.fuzzer import fuzz_python_file
 from elliott.dynamic.mutator import run_mutation_suite
 from elliott.dynamic.profiler import inspect_python_file, profile_callable
 from elliott.static.explorer import (
+    audit_exposed_artifacts,
     build_import_map,
     build_project_tree,
     read_numbered_lines,
-    scan_secrets_and_entropy,
 )
 from elliott.static.tracks import run_all_tracks
 
@@ -84,7 +84,7 @@ def _run_explore_cli(cmd: str, target: Path) -> int:
         print(json.dumps(build_import_map(target), ensure_ascii=False, indent=2))
         return 0
     if cmd == "secrets":
-        findings = scan_secrets_and_entropy(target)
+        findings = audit_exposed_artifacts(target)
         sys.stdout.write(("\n".join(findings) if findings else "No secrets or exposed artifacts detected.") + "\n")
         return 0 if not findings else 1
     return 2

@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 IGNORED_DIRS = frozenset({".git", ".venv", ".mypy_cache", "__pycache__", ".pytest_cache", ".ruff_cache", "data", "build", "dist"})
-SECRET_REGEX = re.compile(r"(AIza[0-9A-Za-z\-_]{30,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{30,}|[0-9]{8,10}:[A-Za-z0-9_-]{35})")
+EXPOSED_PATTERN_REGEX = re.compile(r"(AIza[0-9A-Za-z\-_]{30,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{30,}|[0-9]{8,10}:[A-Za-z0-9_-]{35})")
 
 
 
@@ -63,7 +63,7 @@ def build_import_map(root: Path) -> dict[str, list[str]]:
     return graph
 
 
-def scan_secrets_and_entropy(root: Path, entropy_threshold: float = 4.6) -> list[str]:
+def audit_exposed_artifacts(root: Path, entropy_threshold: float = 4.6) -> list[str]:
     findings: list[str] = []
     for p in sorted(root.rglob("*")):
         if not p.is_file():
@@ -79,9 +79,11 @@ def scan_secrets_and_entropy(root: Path, entropy_threshold: float = 4.6) -> list
         if p.suffix != ".py" or "tests" in rel.parts:
             continue
         for ln_no, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
-            if SECRET_REGEX.search(line):
+            if EXPOSED_PATTERN_REGEX.search(line):
                 findings.append(f"{rel}:{ln_no} High-confidence secret pattern detected")
             for candidate in re.findall(r"['\"]([A-Za-z0-9_\-+/=]{28,})['\"]", line):
                 if _shannon_entropy(candidate) >= entropy_threshold:
                     findings.append(f"{rel}:{ln_no} High-entropy string ({_shannon_entropy(candidate):.2f} bits)")
     return findings
+
+scan_secrets_and_entropy = audit_exposed_artifacts
