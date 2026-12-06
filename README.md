@@ -2,6 +2,8 @@
 
 **Official Website & Download Portal:** [https://github.io](https://github.io)
 
+**ELLIOTT** (`elliott`) is a standalone, pure-Python 3.11+ static analysis, runtime fuzzing, and AST mutation verification engine with **zero third-party runtime dependencies**. It works 100% offline across Android (Termux), Linux, macOS, Windows, and CI/CD pipelines.
+
 ---
 
 ## 1. Why ELLIOTT? (Core Philosophy)
