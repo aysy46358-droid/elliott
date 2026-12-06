@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elliott"
+version = "1.0.0"
+description = "ELLIOTT: Blind AST Mutation, Performance Profiler, Data Type Inspector, and 4-Track Code Verification Engine"
+requires-python = ">=3.11"
+
+[project.scripts]
+elliott = "elliott.cli:main"
