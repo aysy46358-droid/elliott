@@ -1,4 +1,5 @@
 import ast
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -104,13 +105,21 @@ def generate_mutated_variants(source_code: str, max_variants: int = 8) -> list[t
     return variants
 
 
+
+def discover_test_command(sandbox: Path) -> list[str]:
+    if importlib.util.find_spec("pytest") is not None:
+        return [sys.executable, "-m", "pytest", "-q"]
+    test_dirs = [d.name for d in sandbox.iterdir() if d.is_dir() and d.name.lower().startswith("test")]
+    if test_dirs:
+        return [sys.executable, "-m", "unittest", "discover", "-s", test_dirs[0]]
+    return [sys.executable, "-m", "unittest", "discover", "-s", ".", "-p", "test*.py"]
+
 def run_mutation_suite(
     project_root: Path,
     target_rel_files: list[str],
     test_cmd: list[str] | None = None,
     timeout_sec: float = 15.0,
 ) -> MutationReport:
-    cmd = test_cmd or [sys.executable, "-m", "unittest", "discover", "-s", "tests"]
     results: list[MutantResult] = []
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -120,6 +129,7 @@ def run_mutation_suite(
             sandbox,
             ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", "data"),
         )
+        cmd = test_cmd or discover_test_command(sandbox)
         for rel_path in target_rel_files:
             target_file = sandbox / rel_path
             if not target_file.exists():

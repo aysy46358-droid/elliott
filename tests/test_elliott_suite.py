@@ -126,3 +126,21 @@ class TestElliottAuditAndMutationEngine(unittest.TestCase):
             zero_mut = run_mutation_suite(empty_proj, ["only_pass.py"])
             self.assertFalse(zero_mut.passed)
             self.assertEqual(zero_mut.score_pct, 0.0)
+
+    def test_taint_analysis_and_flexible_test_discovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            vuln = proj / "db_vuln.py"
+            vuln.write_text("def get_user(cur, uid):\n    q = f'SELECT * FROM u WHERE id={uid}'\n    cur.execute(q)\n", encoding="utf-8")
+            self.assertFalse(run_track_2_stdlib_purity(proj).passed)
+
+            clean_proj = proj / "custom_repo"
+            (clean_proj / "spec_tests").mkdir(parents=True)
+            ops = clean_proj / "ops.py"
+            ops.write_text("def sub(a, b):\n    return a - b\n", encoding="utf-8")
+            (clean_proj / "spec_tests" / "test_ops.py").write_text(
+                "import unittest\nfrom ops import sub\nclass T(unittest.TestCase):\n    def test_s(self):\n        self.assertEqual(sub(10, 4), 6)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(elliott_main(["mutate", str(ops)]), 0)
+            self.assertEqual(elliott_main(["mutate", str(clean_proj), "--limit", "1"]), 0)

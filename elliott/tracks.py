@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from elliott.explorer import scan_secrets_and_entropy
+from elliott.taint import scan_taint_flows
 
 FORBIDDEN_MOCKS = frozenset({"unittest.mock", "mock", "pytest_mock"})
 UNSAFE_STDLIB = frozenset({"pickle", "cPickle", "marshal", "shelve"})
@@ -95,6 +96,7 @@ def run_track_2_stdlib_purity(root: Path, budget_ms: float = 1500.0, blind: bool
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
             violations.extend(issue for node in ast.walk(tree) if (issue := _scan_unsafe(node, rel)))
+            violations.extend(scan_taint_flows(tree, rel))
         except SyntaxError:
             continue
     elapsed = round((time.perf_counter_ns() - t0) / 1_000_000.0, 3)

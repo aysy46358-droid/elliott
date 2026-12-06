@@ -64,7 +64,7 @@ def scan_secrets_and_entropy(root: Path, entropy_threshold: float = 4.6) -> list
         if any(part in IGNORED_DIRS for part in rel.parts):
             continue
         if p.name == ".env" or p.suffix in {".db", ".sqlite", ".jks", ".pem"}:
-            ign = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", str(rel)], check=False).returncode == 0
+            ign = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", str(rel)], stderr=subprocess.DEVNULL, check=False).returncode == 0
             if not ign:
                 findings.append(f"{rel}: Unignored sensitive file exposed to Git")
             continue

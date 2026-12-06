@@ -50,12 +50,16 @@ def _run_profile_cli(target: Path, func_name: str, raw_args: list[str]) -> int:
     return 0 if rep.ok else 1
 
 
-def _run_mutate_cli(target: Path) -> int:
-    py_files = [
-        str(p.relative_to(target)) for p in sorted(target.rglob("*.py"))
-        if p.name != "__init__.py" and not any(part in {".git", ".venv", "__pycache__", "tests", "gates"} for part in p.relative_to(target).parts)
-    ][:8]
-    m_rep = run_mutation_suite(target, py_files)
+def _run_mutate_cli(target: Path, limit: int | None = None) -> int:
+    root = target.parent if target.is_file() else target
+    py_files = [target.name] if target.is_file() else [
+        str(p.relative_to(root)) for p in sorted(root.rglob("*.py"))
+        if p.name != "__init__.py" and not any(part in {".git", ".venv", "__pycache__", "tests", "gates"} for part in p.relative_to(root).parts)
+    ]
+    if limit is not None and limit > 0:
+        py_files = py_files[:limit]
+    print(f"[ELLIOTT MUTATION] Scanning {len(py_files)} file(s) in {root}...")
+    m_rep = run_mutation_suite(root, py_files)
     print(f"[ELLIOTT MUTATION] Total={m_rep.total_mutants} Killed={m_rep.killed} Survived={m_rep.survived} Score={m_rep.score_pct}%")
     return 0 if m_rep.passed else 1
 
@@ -77,6 +81,11 @@ def _run_explore_cli(cmd: str, target: Path) -> int:
     return 2
 
 
+
+def _parse_limit(args: list[str]) -> int | None:
+    idx = args.index("--limit") if "--limit" in args else -1
+    return int(args[idx + 1]) if idx >= 0 and len(args) > idx + 1 else None
+
 def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv[1:]
     if len(args) < 2:
@@ -94,7 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "profile" and len(args) >= 3:
         return _run_profile_cli(target, args[2], args[3:])
     if cmd == "mutate":
-        return _run_mutate_cli(target)
+        lim = _parse_limit(args)
+        return _run_mutate_cli(target, limit=lim)
     if cmd in {"tree", "lines", "imports", "secrets"}:
         return _run_explore_cli(cmd, target)
     return 2
